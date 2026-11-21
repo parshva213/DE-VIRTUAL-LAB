@@ -1,65 +1,379 @@
 /* ==========================================================================
-   DE VIRTUAL LAB — RESPONSIVE MEDIA QUERIES (responsive.css)
+   DE VIRTUAL LAB — COMPREHENSIVE RESPONSIVE DESIGN SYSTEM (responsive.css)
+   Ensures 100% viewport width, seamless fluidity & adaptive layouts across devices
    ========================================================================== */
 
-/* Large Screens */
-@media (min-width: 1200px) {
-  .container {
-    max-width: 1140px;
+/* ── 1. Global Viewport & Full-Width Layout Reset ────────────────────────── */
+html,
+body {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: inherit;
+}
+
+/* Main Content: Fills 100% width of the viewport/body cleanly — NO side margins ever */
+main,
+main[class],
+main[id],
+#navbar-mount ~ main,
+#navbar-mount ~ #footer-mount,
+#navbar-mount ~ .main-content-wrapper,
+body > main,
+body main {
+  flex: 1 0 auto;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  box-sizing: border-box;
+}
+
+/* Ensure bare main tags without container class auto-center direct elements */
+main:not(.container):not(.container-fluid) > *:not(section):not(.container):not(.container-fluid) {
+  width: 100%;
+  max-width: 1400px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: clamp(1rem, 2vw, 1.5rem);
+  padding-right: clamp(1rem, 2vw, 1.5rem);
+}
+
+/* ── 2. Fluid Containers ─────────────────────────────────────────────────── */
+.container,
+.container-sm,
+.container-md,
+.container-lg,
+.container-xl,
+.container-xxl {
+  width: 100% !important;
+  max-width: 1400px !important;
+  padding-left: clamp(1rem, 2.5vw, 1.75rem);
+  padding-right: clamp(1rem, 2.5vw, 1.75rem);
+  margin-left: auto;
+  margin-right: auto;
+  box-sizing: border-box;
+}
+
+.container-fluid {
+  width: 100% !important;
+  padding-left: clamp(0.75rem, 2vw, 1.5rem);
+  padding-right: clamp(0.75rem, 2vw, 1.5rem);
+  box-sizing: border-box;
+}
+
+/* ── 3. Cards & Glassmorphic Surfaces ────────────────────────────────────── */
+.de-glass-card {
+  width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  transition: transform var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+/* ── 4. Forms, Inputs & Converter Grid ───────────────────────────────────── */
+.form-control,
+.form-select {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 0.95rem;
+}
+
+/* ── 5. Responsive Stage & Canvas (Simulator & Vector Schematics) ────────── */
+.canvas-wrap,
+.circuit-stage,
+.circuit-canvas-container {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  position: relative;
+  overflow: hidden;
+}
+
+.circuit-svg-stage {
+  width: 100%;
+  height: auto;
+  min-height: 220px;
+  max-height: 440px;
+  display: block;
+}
+
+/* ── 6. Responsive Tables & Solvers (Truth Tables & K-Maps) ──────────────── */
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin-bottom: 1rem;
+  border-radius: var(--radius-sm);
+}
+
+.table-responsive table {
+  min-width: 100%;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   BREAKPOINT MEDIA QUERIES
+   ========================================================================== */
+
+/* ── Large Desktop & Laptops (< 1200px) ─────────────────────────────────── */
+@media (max-width: 1199.98px) {
+  .de-hero h1 {
+    font-size: clamp(2rem, 4.5vw, 3.2rem);
+  }
+
+  .feature-card {
+    padding: 1.5rem;
   }
 }
 
-/* Tablets and Medium Devices */
+/* ── Tablets & Medium Screens (< 992px) ─────────────────────────────────── */
 @media (max-width: 991.98px) {
+  /* Navbar adjustments */
+  .de-nav-menu {
+    display: none !important;
+  }
+
+  .de-hamburger {
+    display: flex !important;
+  }
+
   .de-hero {
-    padding: 2.5rem 1rem 1.5rem 1rem;
+    padding: 3rem 1rem 2rem 1rem;
   }
 
   .de-hero h1 {
-    font-size: 2.2rem;
+    font-size: 2.3rem;
   }
 
   .de-hero p.lead {
     font-size: 1.05rem;
+    max-width: 600px;
   }
 
-  .circuit-canvas-container {
-    min-height: 320px;
+  /* Simulator layout stacks cleanly */
+  .canvas-topbar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
   }
 
   .circuit-svg-stage {
-    height: 230px;
+    min-height: 200px;
+    max-height: 320px;
+  }
+
+  /* Two-column feature grid */
+  .feature-card {
+    padding: 1.35rem;
   }
 }
 
-/* Mobile Devices */
-@media (max-width: 575.98px) {
-  .de-navbar .navbar-brand {
-    font-size: 1.15rem;
-  }
-
-  .btn-de-primary, .btn-de-secondary {
-    padding: 0.5rem 1.1rem;
-    font-size: 0.9rem;
-    width: 100%;
-    margin-bottom: 0.5rem;
+/* ── Small Tablets & Large Phones (< 768px) ─────────────────────────────── */
+@media (max-width: 767.98px) {
+  .de-hero {
+    padding: 2.25rem 0.75rem 1.5rem 0.75rem;
   }
 
   .de-hero h1 {
-    font-size: 1.8rem;
+    font-size: 1.95rem;
+    letter-spacing: -0.5px;
   }
 
-  .feature-card {
-    padding: 1.25rem;
+  .de-hero p.lead {
+    font-size: 0.95rem;
+    margin-bottom: 1.5rem;
   }
 
+  /* Stack buttons */
+  .btn-de-primary,
+  .btn-de-secondary {
+    padding: 0.55rem 1.25rem;
+    font-size: 0.88rem;
+  }
+
+  /* Form & Converter responsive rows */
+  .de-glass-card {
+    padding: 1.25rem !important;
+  }
+
+  .de-glass-card h4 {
+    font-size: 1.15rem;
+  }
+
+  /* Footer stacking */
+  .de-footer {
+    padding: 2.5rem 0 1.5rem 0;
+    margin-top: 3rem;
+    text-align: left;
+  }
+
+  .de-footer .d-flex.flex-md-row > .w-md-25,
+  .de-footer .d-flex.flex-md-row > .flex-grow-1,
+  .de-footer .w-md-25 {
+    width: 100% !important;
+    min-width: 100% !important;
+    flex: 1 1 100% !important;
+    margin-bottom: 0.5rem;
+  }
+
+  .de-footer ul {
+    margin-bottom: 0.75rem;
+  }
+
+  .de-footer .px-5 {
+    padding-left: 0.5rem !important;
+    padding-right: 0.5rem !important;
+    text-align: center;
+    gap: 0.5rem;
+  }
+}
+
+/* ── Mobile Phones (< 576px) ────────────────────────────────────────────── */
+@media (max-width: 575.98px) {
+  /* Header height & sizing */
+  .de-header {
+    height: 60px;
+  }
+
+  .de-nav-container {
+    height: 60px;
+    padding: 0 0.85rem;
+  }
+
+  .de-brand-title {
+    font-size: 0.92rem;
+  }
+
+  .de-brand-badge {
+    font-size: 0.58rem;
+  }
+
+  .de-brand-logo-wrap {
+    width: 34px;
+    height: 34px;
+  }
+
+  .de-brand-logo {
+    width: 26px;
+    height: 26px;
+  }
+
+  /* Hide profile text on mobile, keep avatar */
+  .de-profile-name {
+    display: none;
+  }
+
+  .de-profile-btn {
+    padding: 2px;
+  }
+
+  /* Hero section on small screens */
+  .de-hero {
+    padding: 1.75rem 0.5rem 1.25rem 0.5rem;
+  }
+
+  .de-hero h1 {
+    font-size: 1.65rem;
+    line-height: 1.2;
+  }
+
+  .de-hero p.lead {
+    font-size: 0.88rem;
+  }
+
+  /* Hero action buttons stack vertically on mobile */
+  .de-hero .d-flex {
+    flex-direction: column;
+    width: 100%;
+    gap: 0.5rem !important;
+  }
+
+  .de-hero .btn {
+    width: 100%;
+  }
+
+  /* Inputs on mobile */
+  .form-control,
+  .form-select {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.9rem;
+  }
+
+  /* Footer on mobile */
+  .de-footer {
+    padding: 2rem 0 1.25rem 0;
+    margin-top: 2rem;
+  }
+
+  .de-footer h5 {
+    font-size: 0.98rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .de-footer p,
+  .de-footer ul {
+    font-size: 0.85rem;
+  }
+
+  .de-footer hr {
+    margin-top: 1.5rem !important;
+    margin-bottom: 1.25rem !important;
+  }
+
+  .de-footer .px-5 {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    font-size: 0.78rem !important;
+    text-align: center;
+  }
+
+  /* Circuit stage */
   .circuit-svg-stage {
-    height: 190px;
+    min-height: 180px;
+    max-height: 260px;
   }
 
+  /* Output status lights */
   .output-led-glow {
-    width: 48px;
-    height: 48px;
-    font-size: 1.2rem;
+    width: 44px;
+    height: 44px;
+    font-size: 1.1rem;
+  }
+
+  /* Badges */
+  .badge {
+    font-size: 0.75rem;
+    padding: 0.35em 0.65em;
+  }
+}
+
+/* ── Extra Small Phones (< 400px) ───────────────────────────────────────── */
+@media (max-width: 399.98px) {
+  .de-brand-badge {
+    display: none;
+  }
+
+  .de-brand-title {
+    font-size: 0.85rem;
+  }
+
+  .de-header {
+    height: 56px;
+  }
+
+  .de-nav-container {
+    height: 56px;
+    padding: 0 0.65rem;
   }
 }

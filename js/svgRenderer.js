@@ -5,16 +5,18 @@
  */
 
 import { GateLogic } from './gates.js';
+import { SimulatorController } from './simulator.js';
 
 export const SVGRenderer = {
   /**
    * Render a named gate circuit into the target SVG element.
    * @param {string} containerSvgId - ID of the <svg> element.
    * @param {string} gateName - 'NOT' | 'AND' | 'OR' | 'NAND' | 'NOR' | 'XOR' | 'XNOR'
-   * @param {Object} inputs - {A, B, C, D}
+   * @param {Object} inputs - {A, B}
    * @param {number} output - 0 or 1
+   * @param {Function} onInputToggle - callback(key) called when an input circle is clicked
    */
-  renderGateCircuit(containerSvgId, gateName, inputs = {}, output = 0) {
+  renderGateCircuit(containerSvgId, gateName, inputs = {}, output = 0, onInputToggle = null) {
     const svg = document.getElementById(containerSvgId);
     if (!svg) return;
 
@@ -59,6 +61,17 @@ export const SVGRenderer = {
         ? this._buildNotGate(bitA, bitOut, ledFill, ledStroke, ledText)
         : this._buildDualGate(gName, bitA, bitB, bitOut, ledFill, ledStroke, ledText)}
     `;
+
+    // Attach click listeners to input terminal groups after innerHTML is set
+    // (SVG inline onclick attributes injected via innerHTML are ignored by browsers)
+    // Uses the onInputToggle callback — same logic as the keyboard shortcut in simulator.js
+    if (typeof onInputToggle === 'function') {
+      svg.querySelectorAll('g[data-input]').forEach(group => {
+        group.addEventListener('click', () => {
+          onInputToggle(group.dataset.input.toUpperCase());
+        });
+      });
+    }
   },
 
   /** Helper method to render a line/wire with guaranteed high visibility when HIGH */
@@ -180,15 +193,17 @@ export const SVGRenderer = {
   _terminal(cx, cy, bit, label, lf, ls, lt) {
     const glow = bit ? 'filter="url(#neonGlowGreen)"' : '';
     return `
-      <circle cx="${cx}" cy="${cy}" r="26"
-              fill="${lf(bit)}" stroke="${ls(bit)}" stroke-width="2.5"
-              ${glow}/>
-      <text x="${cx}" y="${cy - 6}" fill="${lt(bit)}"
-            font-family="'JetBrains Mono',monospace" font-weight="800" font-size="12"
-            text-anchor="middle" dominant-baseline="central">${label}:${bit}</text>
-      <text x="${cx}" y="${cy + 9}" fill="${bit ? '#0f172a' : '#cbd5e1'}"
-            font-family="'JetBrains Mono',monospace" font-weight="700" font-size="10"
-            text-anchor="middle" dominant-baseline="central">${bit ? 'HIGH' : 'LOW'}</text>
+      <g data-input="${label.toLowerCase()}" style="cursor:pointer">
+        <circle cx="${cx}" cy="${cy}" r="26"
+                fill="${lf(bit)}" stroke="${ls(bit)}" stroke-width="2.5"
+                ${glow}/>
+        <text x="${cx}" y="${cy - 6}" fill="${lt(bit)}"
+              font-family="'JetBrains Mono',monospace" font-weight="800" font-size="12"
+              text-anchor="middle" dominant-baseline="central">${label}:${bit}</text>
+        <text x="${cx}" y="${cy + 9}" fill="${bit ? '#0f172a' : '#cbd5e1'}"
+              font-family="'JetBrains Mono',monospace" font-weight="700" font-size="10"
+              text-anchor="middle" dominant-baseline="central">${bit ? 'HIGH' : 'LOW'}</text>
+      </g>
     `;
   },
 

@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Q&amp;A Forum — DE Virtual Lab</title>
+  <meta name="description" content="Digital Electronics Q&A Forum — ask questions, browse answers, and discuss logic gates, Boolean algebra, K-Maps, and more.">
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Bootstrap + Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+
+  <!-- Core styles -->
+  <link rel="stylesheet" href="/css/style.css">
+
+  <style>
+    .qa-hero {
+      padding: 3rem 0 2rem;
+      text-align: center;
+    }
+    .qa-hero h1 {
+      font-size: clamp(1.6rem, 3.5vw, 2.4rem);
+      font-weight: 800;
+      color: #fff;
+      margin-bottom: 0.6rem;
+    }
+    .qa-hero h1 span {
+      background: var(--de-red-grad);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .qa-hero p { color: rgba(255,255,255,0.5); font-size: 0.95rem; margin: 0; }
+
+    /* Search bar */
+    .qa-search-wrap {
+      max-width: 600px; margin: 1.75rem auto 0;
+      position: relative;
+    }
+    .qa-search-wrap input {
+      width: 100%;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 50px;
+      color: #fff;
+      font-family: var(--font-jakarta);
+      font-size: 0.9rem;
+      padding: 0.75rem 3rem 0.75rem 1.2rem;
+      outline: none;
+      transition: border-color 0.25s, box-shadow 0.25s;
+    }
+    .qa-search-wrap input::placeholder { color: rgba(255,255,255,0.3); }
+    .qa-search-wrap input:focus {
+      border-color: rgba(240,65,56,0.5);
+      box-shadow: 0 0 0 3px rgba(240,65,56,0.12);
+    }
+    .qa-search-wrap i {
+      position: absolute; right: 1.1rem; top: 50%;
+      transform: translateY(-50%);
+      color: rgba(255,255,255,0.3); font-size: 1rem;
+      pointer-events: none;
+    }
+
+    /* Category pills */
+    .qa-cats {
+      display: flex; gap: 0.5rem; flex-wrap: wrap;
+      margin-bottom: 2rem;
+    }
+    .qa-cat-btn {
+      padding: 0.42rem 1rem;
+      font-size: 0.8rem; font-weight: 700;
+      font-family: var(--font-jakarta);
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.10);
+      color: rgba(255,255,255,0.55);
+      border-radius: 50px;
+      cursor: pointer;
+      transition: all 0.22s;
+    }
+    .qa-cat-btn:hover, .qa-cat-btn.active {
+      background: rgba(240,65,56,0.10);
+      border-color: rgba(240,65,56,0.35);
+      color: #f04138;
+    }
+
+    /* Question cards */
+    .qa-card {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 1.4rem 1.5rem;
+      margin-bottom: 1rem;
+      transition: background 0.22s, border-color 0.22s;
+      cursor: pointer;
+    }
+    .qa-card:hover {
+      background: rgba(255,255,255,0.055);
+      border-color: rgba(240,65,56,0.25);
+    }
+    .qa-card-top {
+      display: flex; align-items: flex-start;
+      justify-content: space-between; gap: 1rem; margin-bottom: 0.65rem;
+    }
+    .qa-card-title {
+      font-size: 1rem; font-weight: 700;
+      color: #fff; line-height: 1.35;
+      margin: 0;
+    }
+    .qa-card-title:hover { color: #f04138; }
+    .qa-card-tag {
+      flex-shrink: 0;
+      font-size: 0.72rem; font-weight: 700;
+      padding: 0.25rem 0.7rem;
+      border-radius: 50px;
+      background: rgba(240,65,56,0.10);
+      border: 1px solid rgba(240,65,56,0.25);
+      color: #f04138;
+      white-space: nowrap;
+    }
+    .qa-card-body {
+      font-size: 0.875rem; color: rgba(255,255,255,0.45);
+      line-height: 1.6; margin-bottom: 0.9rem;
+    }
+    .qa-card-meta {
+      display: flex; align-items: center;
+      gap: 1.2rem; flex-wrap: wrap;
+      font-size: 0.78rem; color: rgba(255,255,255,0.3);
+    }
+    .qa-card-meta i { color: rgba(255,255,255,0.4); margin-right: 0.25rem; }
+    .qa-answered {
+      background: rgba(0,200,83,0.10);
+      border: 1px solid rgba(0,200,83,0.25);
+      color: #00c853;
+      font-size: 0.72rem; font-weight: 700;
+      padding: 0.25rem 0.7rem;
+      border-radius: 50px;
+      display: inline-flex; align-items: center; gap: 0.3rem;
+    }
+
+    /* Ask Question button */
+    .qa-ask-btn {
+      display: inline-flex; align-items: center; gap: 0.45rem;
+      padding: 0.65rem 1.5rem;
+      font-size: 0.9rem; font-weight: 700;
+      font-family: var(--font-jakarta);
+      background: var(--de-red-grad);
+      color: #fff !important;
+      border: none; border-radius: 50px;
+      cursor: pointer;
+      transition: all 0.25s;
+      box-shadow: 0 4px 18px rgba(240,65,56,0.38);
+      text-decoration: none !important;
+    }
+    .qa-ask-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 7px 24px rgba(240,65,56,0.52);
+    }
+
+    /* Sidebar */
+    .qa-sidebar-card {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 1.2rem 1.3rem;
+      margin-bottom: 1rem;
+    }
+    .qa-sidebar-card h6 {
+      font-size: 0.72rem; font-weight: 800;
+      text-transform: uppercase; letter-spacing: 0.08em;
+      color: rgba(255,255,255,0.3);
+      margin-bottom: 0.9rem;
+    }
+    .qa-sidebar-link {
+      display: flex; align-items: center; gap: 0.5rem;
+      padding: 0.5rem 0;
+      font-size: 0.875rem; color: rgba(255,255,255,0.55);
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      text-decoration: none !important;
+      transition: color 0.2s;
+    }
+    .qa-sidebar-link:last-child { border-bottom: none; }
+    .qa-sidebar-link:hover { color: #f04138 !important; }
+    .qa-sidebar-link i { color: #f04138; font-size: 0.85rem; }
+    .qa-sidebar-stat {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 0.5rem 0;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      font-size: 0.875rem;
+    }
+    .qa-sidebar-stat:last-child { border-bottom: none; }
+    .qa-sidebar-stat span { color: rgba(255,255,255,0.4); }
+    .qa-sidebar-stat strong { color: #fff; }
+  </style>
+</head>
+<body>
+
+  <!-- Dynamic Navbar -->
+  <div id="navbar-mount"></div>
+
+  <main>
+    <div class="container py-4">
+
+      <!-- Page Hero -->
+      <div class="qa-hero">
+        <span class="de-tag">Community</span>
+        <h1>Digital Electronics <span>Q&amp;A Forum</span></h1>
+        <p>Ask questions, share knowledge, and discuss Digital Electronics with fellow students.</p>
+        <div class="qa-search-wrap">
+          <input type="text" id="qa-search" placeholder="Search questions about logic gates, K-Maps, Boolean algebra…">
+          <i class="bi bi-search"></i>
+        </div>
+      </div>
+
+      <div class="row g-4" style="padding-bottom: 4rem;">
+
+        <!-- Main Feed -->
+        <div class="col-lg-8">
+
+          <!-- Top bar -->
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:1.25rem; flex-wrap:wrap; gap:0.75rem;">
+            <div class="qa-cats" style="margin-bottom:0;">
+              <button class="qa-cat-btn active" data-cat="all">All</button>
+              <button class="qa-cat-btn" data-cat="gates">Logic Gates</button>
+              <button class="qa-cat-btn" data-cat="kmap">K-Maps</button>
+              <button class="qa-cat-btn" data-cat="boolean">Boolean Algebra</button>
+              <button class="qa-cat-btn" data-cat="hardware">Hardware</button>
+            </div>
+            <button class="qa-ask-btn" id="btn-ask-question" onclick="alert('Ask Question feature coming soon!')">
+              <i class="bi bi-plus-circle-fill"></i> Ask a Question
+            </button>
+          </div>
+
+          <!-- Questions List -->
+          <div id="qa-questions-mount">
+            <!-- Populated by JS -->
+          </div>
+
+        </div>
+
+        <!-- Sidebar -->
+        <div class="col-lg-4">
+
+          <!-- Quick Links -->
+          <div class="qa-sidebar-card">
+            <h6>Quick Links</h6>
+            <a href="./simulator" class="qa-sidebar-link"><i class="bi bi-sliders"></i> Logic Gate Simulator</a>
+            <a href="./truth-table" class="qa-sidebar-link"><i class="bi bi-table"></i> Truth Table Generator</a>
+            <a href="./boolean" class="qa-sidebar-link"><i class="bi bi-calculator"></i> Boolean Algebra Solver</a>
+            <a href="./kmap" class="qa-sidebar-link"><i class="bi bi-grid-3x3"></i> K-Map Solver</a>
+            <a href="./experiments" class="qa-sidebar-link"><i class="bi bi-journal-check"></i> Lab Experiments</a>
+            <a href="./learn" class="qa-sidebar-link"><i class="bi bi-book"></i> Learn Hub</a>
+          </div>
+
+          <!-- Community Stats -->
+          <div class="qa-sidebar-card">
+            <h6>Community Stats</h6>
+            <div class="qa-sidebar-stat">
+              <span>Total Questions</span>
+              <strong style="color:#f04138;">12</strong>
+            </div>
+            <div class="qa-sidebar-stat">
+              <span>Answered</span>
+              <strong style="color:#00c853;">9</strong>
+            </div>
+            <div class="qa-sidebar-stat">
+              <span>Topics Covered</span>
+              <strong>5</strong>
+            </div>
+            <div class="qa-sidebar-stat">
+              <span>Active Students</span>
+              <strong>24</strong>
+            </div>
+          </div>
+
+          <!-- Popular Topics -->
+          <div class="qa-sidebar-card">
+            <h6>Popular Topics</h6>
+            <div style="display:flex; flex-wrap:wrap; gap:0.4rem;">
+              <span class="de-tag" style="margin:0; font-size:0.7rem; cursor:pointer;">NAND Gate</span>
+              <span class="de-tag" style="margin:0; font-size:0.7rem; cursor:pointer;">De Morgan's</span>
+              <span class="de-tag" style="margin:0; font-size:0.7rem; cursor:pointer;">SOP Form</span>
+              <span class="de-tag" style="margin:0; font-size:0.7rem; cursor:pointer;">K-Map 4-var</span>
+              <span class="de-tag" style="margin:0; font-size:0.7rem; cursor:pointer;">Web Serial</span>
+              <span class="de-tag" style="margin:0; font-size:0.7rem; cursor:pointer;">XOR</span>
+              <span class="de-tag" style="margin:0; font-size:0.7rem; cursor:pointer;">Truth Table</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Dynamic Footer -->
+  <div id="footer-mount"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script type="module" src="/js/app.js"></script>
+  <script>
+  // Sample Q&A data
+  const questions = [
+    {
+      id: 1, cat: 'gates',
+      title: 'Why is NAND called a Universal Gate?',
+      body: 'I understand that AND, OR, NOT are basic gates, but why exactly can NAND alone implement any logic function?',
+      tag: 'Logic Gates', answers: 3, views: 142, answered: true,
+      author: 'Student01', time: '2 hours ago'
+    },
+    {
+      id: 2, cat: 'kmap',
+      title: 'How do I group cells in a 4-variable K-Map?',
+      body: 'I\'m confused about wrap-around groupings in a 4×4 K-Map. Can cells from opposite edges be grouped together?',
+      tag: 'K-Map', answers: 2, views: 88, answered: true,
+      author: 'Student07', time: '5 hours ago'
+    },
+    {
+      id: 3, cat: 'boolean',
+      title: 'Difference between SOP and POS forms?',
+      body: 'When should I use Sum of Products vs Product of Sums for a given truth table? Is one always simpler?',
+      tag: 'Boolean Algebra', answers: 1, views: 65, answered: false,
+      author: 'Student12', time: '1 day ago'
+    },
+    {
+      id: 4, cat: 'hardware',
+      title: 'Web Serial API not connecting to Arduino Nano',
+      body: 'I click "Connect Hardware" but the browser doesn\'t show my COM port. I\'m using Chrome on Windows 11.',
+      tag: 'Hardware', answers: 2, views: 54, answered: true,
+      author: 'Student03', time: '1 day ago'
+    },
+    {
+      id: 5, cat: 'gates',
+      title: 'XOR gate truth table with 3 inputs — is output 1 when odd number of 1s?',
+      body: 'For a 3-input XOR, is it true the output is HIGH when an odd number of inputs are HIGH? How is this different from 2-input XOR?',
+      tag: 'Logic Gates', answers: 0, views: 31, answered: false,
+      author: 'Student09', time: '2 days ago'
+    },
+    {
+      id: 6, cat: 'boolean',
+      title: 'Applying De Morgan\'s theorem — step by step',
+      body: 'Can someone show a step-by-step example of simplifying (A\' + B)\' using De Morgan\'s theorem? I keep getting confused with the complement.',
+      tag: 'Boolean Algebra', answers: 4, views: 110, answered: true,
+      author: 'Student05', time: '3 days ago'
+    },
+    {
+      id: 7, cat: 'kmap',
+      title: 'What are "don\'t care" conditions in K-Maps?',
+      body: 'The lab manual mentions "don\'t care" minterms (marked with X). How do I use them to get a simpler expression?',
+      tag: 'K-Map', answers: 1, views: 47, answered: false,
+      author: 'Student14', time: '4 days ago'
+    },
+  ];
+
+  let activeFilter = 'all';
+
+  function renderQuestions(filter = 'all') {
+    const mount = document.getElementById('qa-questions-mount');
+    const filtered = filter === 'all' ? questions : questions.filter(q => q.cat === filter);
+    if (!filtered.length) {
+      mount.innerHTML = `<div style="text-align:center; padding:3rem; color:rgba(255,255,255,0.3);">
+        <i class="bi bi-chat-square-dots" style="font-size:3rem; display:block; margin-bottom:1rem;"></i>
+        No questions in this category yet. Be the first to ask!
+      </div>`;
+      return;
+    }
+    mount.innerHTML = filtered.map(q => `
+      <div class="qa-card" data-id="${q.id}">
+        <div class="qa-card-top">
+          <h3 class="qa-card-title">${q.title}</h3>
+          <span class="qa-card-tag">${q.tag}</span>
+        </div>
+        <p class="qa-card-body">${q.body}</p>
+        <div class="qa-card-meta">
+          <span><i class="bi bi-person-circle"></i>${q.author}</span>
+          <span><i class="bi bi-clock"></i>${q.time}</span>
+          <span><i class="bi bi-chat-dots"></i>${q.answers} answer${q.answers !== 1 ? 's' : ''}</span>
+          <span><i class="bi bi-eye"></i>${q.views} views</span>
+          ${q.answered ? '<span class="qa-answered"><i class="bi bi-check-circle-fill"></i> Answered</span>' : ''}
+        </div>
+      </div>`).join('');
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    renderQuestions();
+
+    // Category filter
+    document.querySelectorAll('.qa-cat-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.qa-cat-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeFilter = btn.dataset.cat;
+        renderQuestions(activeFilter);
+      });
+    });
+
+    // Search
+    document.getElementById('qa-search').addEventListener('input', e => {
+      const q = e.target.value.toLowerCase().trim();
+      if (!q) { renderQuestions(activeFilter); return; }
+      const src = activeFilter === 'all' ? questions : questions.filter(x => x.cat === activeFilter);
+      const filtered = src.filter(x => x.title.toLowerCase().includes(q) || x.body.toLowerCase().includes(q));
+      const mount = document.getElementById('qa-questions-mount');
+      if (!filtered.length) {
+        mount.innerHTML = `<div style="text-align:center; padding:3rem; color:rgba(255,255,255,0.3);">
+          <i class="bi bi-search" style="font-size:2.5rem; display:block; margin-bottom:1rem;"></i>
+          No questions match "<strong style="color:rgba(255,255,255,0.5);">${q}</strong>"
+        </div>`;
+        return;
+      }
+      mount.innerHTML = filtered.map(x => `
+        <div class="qa-card">
+          <div class="qa-card-top">
+            <h3 class="qa-card-title">${x.title}</h3>
+            <span class="qa-card-tag">${x.tag}</span>
+          </div>
+          <p class="qa-card-body">${x.body}</p>
+          <div class="qa-card-meta">
+            <span><i class="bi bi-person-circle"></i>${x.author}</span>
+            <span><i class="bi bi-clock"></i>${x.time}</span>
+            <span><i class="bi bi-chat-dots"></i>${x.answers} answer${x.answers !== 1 ? 's' : ''}</span>
+            <span><i class="bi bi-eye"></i>${x.views} views</span>
+            ${x.answered ? '<span class="qa-answered"><i class="bi bi-check-circle-fill"></i> Answered</span>' : ''}
+          </div>
+        </div>`).join('');
+    });
+  });
+  </script>
+</body>
+</html>

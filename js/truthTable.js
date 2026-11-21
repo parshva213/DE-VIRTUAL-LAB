@@ -15,7 +15,7 @@ export const TruthTableEngine = {
     const gName = GateLogic.normalizeGateName(gateName);
     const isSingleInput = gName === 'NOT' || numInputs === 1;
     const count = isSingleInput ? 2 : (numInputs === 3 ? 8 : (numInputs === 4 ? 16 : 4));
-
+    console.log(`Generating truth table for ${gName} with ${numInputs} inputs (${count} rows)`);
     for (let i = 0; i < count; i++) {
       let a, b, c, d, out;
 
@@ -34,7 +34,8 @@ export const TruthTableEngine = {
         a = (i >> 2) & 1;
         b = (i >> 1) & 1;
         c = i & 1;
-        out = GateLogic.evaluate(gName, { A: a, B: b, C: c });
+        console.log(`Row ${i}: A=${a}, B=${b}, C=${c}`);
+        out = GateLogic.evaluate(gName, { A: a, B: b, C: c }, numInputs);
         const isActive = Number(currentInputs.A) === a && Number(currentInputs.B) === b && Number(currentInputs.C) === c;
         rows.push({ A: a, B: b, C: c, OUT: out, isActive });
       } else if (numInputs === 4) {
@@ -42,7 +43,7 @@ export const TruthTableEngine = {
         b = (i >> 2) & 1;
         c = (i >> 1) & 1;
         d = i & 1;
-        out = GateLogic.evaluate(gName, { A: a, B: b, C: c, D: d });
+        out = GateLogic.evaluate(gName, { A: a, B: b, C: c, D: d },numInputs);
         const isActive = Number(currentInputs.A) === a && Number(currentInputs.B) === b && Number(currentInputs.C) === c && Number(currentInputs.D) === d;
         rows.push({ A: a, B: b, C: c, D: d, OUT: out, isActive });
       }
@@ -71,15 +72,14 @@ export const TruthTableEngine = {
           : `<th>A</th><th>B</th><th>OUTPUT (${gName})</th>`));
 
     let bodyHtml = rows.map(r => {
-      const activeClass = r.isActive ? 'active-row' : '';
       if (isSingleInput) {
-        return `<tr class="${activeClass}"><td>${r.A}</td><td class="fw-bold ${r.OUT ? 'text-success' : 'text-secondary'}">${r.OUT}</td></tr>`;
+        return `<tr><td>${r.A}</td><td class="fw-bold ${r.OUT ? 'text-success' : 'text-secondary'}">${r.OUT}</td></tr>`;
       } else if (numInputs === 3) {
-        return `<tr class="${activeClass}"><td>${r.A}</td><td>${r.B}</td><td>${r.C}</td><td class="fw-bold ${r.OUT ? 'text-success' : 'text-secondary'}">${r.OUT}</td></tr>`;
+        return `<tr><td>${r.A}</td><td>${r.B}</td><td>${r.C}</td><td class="fw-bold ${r.OUT ? 'text-success' : 'text-secondary'}">${r.OUT}</td></tr>`;
       } else if (numInputs === 4) {
-        return `<tr class="${activeClass}"><td>${r.A}</td><td>${r.B}</td><td>${r.C}</td><td>${r.D}</td><td class="fw-bold ${r.OUT ? 'text-success' : 'text-secondary'}">${r.OUT}</td></tr>`;
+        return `<tr><td>${r.A}</td><td>${r.B}</td><td>${r.C}</td><td>${r.D}</td><td class="fw-bold ${r.OUT ? 'text-success' : 'text-secondary'}">${r.OUT}</td></tr>`;
       } else {
-        return `<tr class="${activeClass}"><td>${r.A}</td><td>${r.B}</td><td class="fw-bold ${r.OUT ? 'text-success' : 'text-secondary'}">${r.OUT}</td></tr>`;
+        return `<tr><td>${r.A}</td><td>${r.B}</td><td class="fw-bold ${r.OUT ? 'text-success' : 'text-secondary'}">${r.OUT}</td></tr>`;
       }
     }).join('');
 

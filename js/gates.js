@@ -26,8 +26,7 @@ export const GateLogic = {
    * NOT Gate (Single input, uses input A or first argument)
    */
   NOT(a) {
-    const bitA = Number(Boolean(a));
-    return bitA === 0 ? 1 : 0;
+    return Number(Boolean(a)) === 0 ? 1 : 0;
   },
 
   /**
@@ -35,8 +34,11 @@ export const GateLogic = {
    */
   AND(a, b, c = null, d = null) {
     let result = (Number(Boolean(a)) === 1 && Number(Boolean(b)) === 1) ? 1 : 0;
-    if (c !== null && c !== undefined) result = (result === 1 && Number(Boolean(c)) === 1) ? 1 : 0;
-    if (d !== null && d !== undefined) result = (result === 1 && Number(Boolean(d)) === 1) ? 1 : 0;
+    console.log(`AND(${a}, ${b}, ${c}, ${d}) => initial result: ${result}`);
+    if (c !== null) result = (result === 1 && Number(Boolean(c)) === 1) ? 1 : 0;
+    console.log(`AND(${a}, ${b}, ${c}, ${d}) => after c: ${result}`);
+    if (d !== null) result = (result === 1 && Number(Boolean(d)) === 1) ? 1 : 0;
+    console.log(`AND(${a}, ${b}, ${c}, ${d}) => after d: ${result}`);
     return result;
   },
 
@@ -95,7 +97,7 @@ export const GateLogic = {
     const C = inputs.C ? 1 : 0;
     const D = inputs.D ? 1 : 0;
     const g = this.normalizeGateName(gateName);
-
+    console.log(`input: A=${A}, B=${B}, C=${C}, D=${D}`);
     if (g === 'NOT') {
       return this.NOT(A);
     }

@@ -14,7 +14,7 @@ import { UIEngine } from './ui.js';
 export const SimulatorController = {
   // State Object
   state: {
-    inputs: { A: 0, B: 0, C: 0, D: 0 },
+    inputs: { A: 0, B: 0 },
     selectedGate: 'AND',
     output: 0,
     serialConnected: false
@@ -43,8 +43,8 @@ export const SimulatorController = {
    * Event Listeners Binding
    */
   bindEvents() {
-    // Hardware Switches (A, B, C, D)
-    ['A', 'B', 'C', 'D'].forEach(key => {
+    // Hardware Switches (A, B)
+    ['A', 'B'].forEach(key => {
       const toggle = document.getElementById(`switch-${key.toLowerCase()}`);
       if (toggle) {
         toggle.checked = Boolean(this.state.inputs[key]);
@@ -69,13 +69,9 @@ export const SimulatorController = {
     const btnReset = document.getElementById('btn-reset-simulator');
     if (btnReset) {
       btnReset.addEventListener('click', () => {
-        this.state.inputs = { A: 0, B: 0, C: 0, D: 0 };
-        ['A', 'B', 'C', 'D'].forEach(key => {
-          const toggle = document.getElementById(`switch-${key.toLowerCase()}`);
-          if (toggle) toggle.checked = false;
-        });
+        this.init()
         this.onStateChange();
-        UIEngine.showToast('Simulator reset to 0/LOW', 'info');
+        UIEngine.showToast('Simulator reset successfully', 'info');
       });
     }
 
@@ -94,10 +90,10 @@ export const SimulatorController = {
       btnSerial.addEventListener('click', () => this.connectWebSerial());
     }
 
-    // Keyboard Shortcuts (Key A, Key B, Key C, Key D)
+    // Keyboard Shortcuts (Key A, Key B)
     window.addEventListener('keydown', (e) => {
       const key = e.key.toUpperCase();
-      if (['A', 'B', 'C', 'D'].includes(key) && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+      if (['A', 'B'].includes(key) && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
         this.state.inputs[key] = this.state.inputs[key] === 1 ? 0 : 1;
         const toggle = document.getElementById(`switch-${key.toLowerCase()}`);
         if (toggle) toggle.checked = Boolean(this.state.inputs[key]);
@@ -128,7 +124,7 @@ export const SimulatorController = {
    */
   updateUI() {
     // ── Input switch cards ───────────────────────────
-    ['A', 'B', 'C', 'D'].forEach(key => {
+    ['A', 'B'].forEach(key => {
       const val  = this.state.inputs[key];
       const k    = key.toLowerCase();
 
@@ -151,7 +147,7 @@ export const SimulatorController = {
       if (card) {
         card.className = `sw-card mb-2 ${val ? 'active' : ''}`;
         // Fix last card spacing
-        if (key === 'D') card.className = `sw-card mb-3 ${val ? 'active' : ''}`;
+        if (key === 'B') card.className = `sw-card mb-3 ${val ? 'active' : ''}`;
       }
 
       // Keep toggle visually in sync when restored from storage
@@ -189,7 +185,19 @@ export const SimulatorController = {
    * Update SVG schematic
    */
   updateCircuit() {
-    SVGRenderer.renderGateCircuit('circuit-svg-stage', this.state.selectedGate, this.state.inputs, this.state.output);
+    SVGRenderer.renderGateCircuit(
+      'circuit-svg-stage',
+      this.state.selectedGate,
+      this.state.inputs,
+      this.state.output,
+      // onInputToggle callback — same logic as keyboard shortcut
+      (key) => {
+        this.state.inputs[key] = this.state.inputs[key] === 1 ? 0 : 1;
+        const toggle = document.getElementById(`switch-${key.toLowerCase()}`);
+        if (toggle) toggle.checked = Boolean(this.state.inputs[key]);
+        this.onStateChange();
+      }
+    );
   },
 
   /**
@@ -219,13 +227,11 @@ export const SimulatorController = {
           break;
         }
         if (value) {
-          // Expecting CSV "1,0,0,1" or JSON
+          // Expecting CSV "1,0" or JSON
           const parts = value.trim().split(',');
           if (parts.length >= 2) {
             this.state.inputs.A = parseInt(parts[0], 10) || 0;
             this.state.inputs.B = parseInt(parts[1], 10) || 0;
-            if (parts.length >= 3) this.state.inputs.C = parseInt(parts[2], 10) || 0;
-            if (parts.length >= 4) this.state.inputs.D = parseInt(parts[3], 10) || 0;
             this.onStateChange();
           }
         }
