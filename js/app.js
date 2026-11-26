@@ -7,6 +7,10 @@ import { UIEngine } from './ui.js';
 // import { StorageEngine } from './storage.js';
 import { ThemeEngine } from './theme.js';
 
+// ─── Backend API Base URL (matches current hostname on port 5000) ────────────
+export const API_BASE_URL = `${window.location.protocol}//${window.location.hostname}:5000`;
+window.API_BASE_URL = API_BASE_URL;
+
 // ─── Apply saved theme IMMEDIATELY (before DOMContentLoaded) ───────────────
 // This prevents a flash of the wrong theme on page load.
 ThemeEngine.init();

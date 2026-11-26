@@ -359,6 +359,138 @@ label,
   border: 1px solid rgba(255, 46, 147, 0.4);
 }
 
+/* ── Live Demo section ───────────────────────────────────────────────────── */
+.demo-inputs-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.demo-switch-row {
+  /* outer styled wrapper — NOT the form-check itself */
+  padding: 0.45rem 0.85rem;
+  border-radius: 0.6rem;
+  background: rgba(0, 229, 255, 0.06);
+  border: 1px solid rgba(0, 229, 255, 0.18);
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.demo-switch-row:hover {
+  background: rgba(0, 229, 255, 0.12);
+  border-color: rgba(0, 229, 255, 0.35);
+}
+
+/* inner form-check: preserve Bootstrap's switch padding exactly */
+.demo-switch-row .form-check {
+  margin-bottom: 0;
+  /* Bootstrap uses padding-left:2.5em for the toggle thumb — keep it */
+}
+
+.demo-switch-row .form-check-label {
+  color: #cbd5e1 !important;
+  font-size: 0.88rem;
+  font-weight: 600 !important;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.demo-switch-row .form-check-input {
+  cursor: pointer;
+}
+
+/* SVG stage for the home demo — bigger on mobile */
+.home-demo-svg {
+  width: 100%;
+  height: auto;
+  min-height: 260px;
+  max-height: 360px;
+  display: block;
+}
+
+@media (max-width: 575.98px) {
+  .home-demo-svg {
+    min-height: 220px;
+    max-height: 300px;
+  }
+}
+
+@media (max-width: 399.98px) {
+  .home-demo-svg {
+    min-height: 200px;
+    max-height: 270px;
+  }
+}
+
+[data-theme="light"] .demo-switch-row {
+  background: rgba(0, 151, 178, 0.06);
+  border-color: rgba(0, 151, 178, 0.2);
+}
+
+[data-theme="light"] .demo-switch-row:hover {
+  background: rgba(0, 151, 178, 0.12);
+  border-color: rgba(0, 151, 178, 0.4);
+}
+
+[data-theme="light"] .demo-switch-row .form-check-label {
+  color: #334155 !important;
+}
+
+/* Hero badge — two-chip pill strip */
+.de-hero-badge {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  background: rgba(0, 229, 255, 0.08);
+  border: 1px solid rgba(0, 229, 255, 0.35);
+  border-radius: 999px;
+  padding: 0.35rem 0.9rem;
+}
+
+.de-hero-badge-chip {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(0, 229, 255, 0.18);
+  color: #00e5ff;
+  border: 1px solid rgba(0, 229, 255, 0.4);
+  border-radius: 999px;
+  padding: 0.22rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.de-hero-badge-sep {
+  color: rgba(0, 229, 255, 0.7);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+/* On very narrow screens the two chips stack vertically */
+@media (max-width: 399.98px) {
+  .de-hero-badge {
+    flex-direction: column;
+    border-radius: 1.25rem;
+    padding: 0.5rem 0.75rem;
+    gap: 0.35rem;
+  }
+
+  .de-hero-badge-sep {
+    font-size: 0.7rem;
+  }
+
+  .de-hero-badge-chip {
+    font-size: 0.72rem;
+    padding: 0.2rem 0.65rem;
+    width: 100%;
+    justify-content: center;
+  }
+}
+
 /* Custom Buttons */
 .btn-de-primary {
   background: linear-gradient(135deg, #00e5ff 0%, #3b82f6 100%) !important;
@@ -410,20 +542,20 @@ label,
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  margin-bottom: 1.25rem;
+  margin: 1.25rem 0;
 }
 
 .de-hero p.lead {
   color: #cbd5e1 !important;
   font-size: 1.2rem;
   max-width: 750px;
-  margin: 0 auto 2rem auto;
+  margin: 2rem auto 3rem auto;
 }
 
 /* Features Grid Cards */
 .feature-card {
   height: 100%;
-  padding: 1.75rem;
+  padding: 1rem;
   display: flex;
   flex-direction: column;
 }
@@ -778,6 +910,21 @@ label,
 [data-theme="light"] .de-glass-card div {
   color: #0f172a;
 }
+[data-theme="light"] .de-hero-badge {
+  background: rgba(0, 151, 178, 0.08);
+  border-color: rgba(0, 151, 178, 0.35);
+}
+
+[data-theme="light"] .de-hero-badge-chip {
+  background: rgba(0, 151, 178, 0.14);
+  color: #0097b2 !important;
+  border-color: rgba(0, 151, 178, 0.4);
+}
+
+[data-theme="light"] .de-hero-badge-sep {
+  color: rgba(0, 151, 178, 0.8);
+}
+
 [data-theme="light"] .de-footer h5 {
   color: #0f172a !important;
 }

@@ -78,6 +78,7 @@
 
       mount.innerHTML = ExperimentsEngine.experimentsList.map(exp => {
         const isDone = completed.includes(exp.id);
+        console.log(isDone)
         return `
           <div class="de-glass-card p-4">
             <div class="d-flex justify-content-between align-items-center mb-3">
@@ -114,19 +115,19 @@
         });
       });
 
-      document.querySelectorAll('.btn-verify-exp').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const expId = btn.getAttribute('data-id');
-          const exp = ExperimentsEngine.experimentsList.find(e => e.id === expId);
-          const res = ExperimentsEngine.verifyExperiment(expId, exp.testInputs, exp.expectedOutput);
-          if (res.success) {
-            UIEngine.showToast(res.message, 'success');
-            setTimeout(() => location.reload(), 1200);
-          } else {
-            UIEngine.showToast(res.message, 'warning');
-          }
-        });
-      });
+      // document.querySelectorAll('.btn-verify-exp').forEach(btn => {
+      //   btn.addEventListener('click', () => {
+      //     const expId = btn.getAttribute('data-id');
+      //     const exp = ExperimentsEngine.experimentsList.find(e => e.id === expId);
+      //     const res = ExperimentsEngine.verifyExperiment(expId, exp.testInputs, exp.expectedOutput);
+      //     if (res.success) {
+      //       UIEngine.showToast(res.message, 'success');
+      //       setTimeout(() => location.reload(), 1200);
+      //     } else {
+      //       UIEngine.showToast(res.message, 'warning');
+      //     }
+      //   });
+      // });
     });
   </script>
 </body>

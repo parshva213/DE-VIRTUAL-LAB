@@ -72,14 +72,15 @@ export const TruthTableEngine = {
           : `<th>A</th><th>B</th><th>OUTPUT (${gName})</th>`));
 
     let bodyHtml = rows.map(r => {
+      const activeClass = r.isActive ? ' class="active-row"' : '';
       if (isSingleInput) {
-        return `<tr><td>${r.A}</td><td class="fw-bold ${r.OUT ? 'text-success' : 'text-secondary'}">${r.OUT}</td></tr>`;
+        return `<tr${activeClass}><td>${r.A}</td><td class="fw-bold ${r.isActive ? '' : 'text-secondary'}">${r.OUT}</td></tr>`;
       } else if (numInputs === 3) {
-        return `<tr><td>${r.A}</td><td>${r.B}</td><td>${r.C}</td><td class="fw-bold ${r.OUT ? 'text-success' : 'text-secondary'}">${r.OUT}</td></tr>`;
+        return `<tr${activeClass}><td>${r.A}</td><td>${r.B}</td><td>${r.C}</td><td class="fw-bold ${r.isActive ? '' : 'text-secondary'}">${r.OUT}</td></tr>`;
       } else if (numInputs === 4) {
-        return `<tr><td>${r.A}</td><td>${r.B}</td><td>${r.C}</td><td>${r.D}</td><td class="fw-bold ${r.OUT ? 'text-success' : 'text-secondary'}">${r.OUT}</td></tr>`;
+        return `<tr${activeClass}><td>${r.A}</td><td>${r.B}</td><td>${r.C}</td><td>${r.D}</td><td class="fw-bold ${r.isActive ? '' : 'text-secondary'}">${r.OUT}</td></tr>`;
       } else {
-        return `<tr><td>${r.A}</td><td>${r.B}</td><td class="fw-bold ${r.OUT ? 'text-success' : 'text-secondary'}">${r.OUT}</td></tr>`;
+        return `<tr${activeClass}><td>${r.A}</td><td>${r.B}</td><td class="fw-bold ${r.isActive ? '' : 'text-secondary'}">${r.OUT}</td></tr>`;
       }
     }).join('');
 

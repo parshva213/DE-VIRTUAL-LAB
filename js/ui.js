@@ -123,8 +123,8 @@ export const UIEngine = {
               <img src="${assetBase}/icons/logo1.png" onerror="this.onerror=null; this.src='/assets/icons/logo1.png';" alt="DE Virtual Lab Logo" class="de-brand-logo">
             </div>
             <div class="de-brand-text">
-              <span class="de-brand-title">DE VIRTUAL LAB</span>
-              <span class="de-brand-badge">DIGITAL ELECTRONICS</span>
+            <span class="de-brand-title">DIGITAL ELECTRONICS</span>
+              <span class="de-brand-badge">DE VIRTUAL LAB</span>
             </div>
           </a>
 
@@ -642,7 +642,7 @@ export const UIEngine = {
         <div class="container px-2">
           <div class="d-flex flex-column">
             <div class="d-flex flex-column flex-md-row justify-content-between align-items-start gap-4">
-              <div class="flex-grow-1 w-md-25">
+              <div class="flex-grow-1 w-md-25 w-100">
                 <h5 class="d-flex align-items-center gap-2">
                   <i class="bi bi-cpu-fill text-info"></i> Digital Electronics Virtual Lab
                 </h5>
@@ -653,7 +653,7 @@ export const UIEngine = {
               <div class="flex-grow-1 w-md-25">
                 <h5>Course Details</h5>
                 <ul class="small">
-                  <li><strong>Course:</strong> Digital Electronics (DE / DLD)</li>
+                  <li><strong>Course:</strong> Digital Electronics (DE)</li>
                   <li><strong>Technologies:</strong> HTML5, CSS3, ES6 JS, SVG, Web Serial API, Flask, jQuery</li>
                 </ul>
               </div>
@@ -676,22 +676,28 @@ export const UIEngine = {
                 <h5>Mentored By</h5>
                 <p class="small text-secondary mb-0 d-flex align-items-center justify-content-between">
                   <span>Digital Electronics:</span>
-                  <a href="https://example.com/xyz" target="_blank" rel="noopener noreferrer">Dr. xyz</a>
+                  <a href="https://www.linkedin.com/in/ronak-gadariya-8102882a/" target="_blank" rel="noopener noreferrer" class="w-50">Mr. Ronak Gadariya</a>
                 </p>
                 <p class="small text-secondary mb-0 d-flex align-items-center justify-content-between">
                   <span>Frontend:</span>
-                  g<a href="https://example.com/abc" target="_blank" rel="noopener noreferrer">Dr. abc</a>
+                  <a href="https://www.linkedin.com/in/dhruvi-bhatt-288956288/" target="_blank" rel="noopener noreferrer" class="w-50">Ms. Dhruvi Bhatt</a>
                 </p>
                 <p class="small text-secondary mb-0 d-flex align-items-center justify-content-between">
                   <span>Backend:</span>
-                  <a href="https://example.com/def" target="_blank" rel="noopener noreferrer">Dr. def</a>
+                  <a href="https://www.linkedin.com/in/kavit-shah-a960525b/" target="_blank" rel="noopener noreferrer" class="w-50">Mr. Kavit Shah</a>
                 </p>
               </div>
               <div class="flex-grow-1 w-md-25">
                 <h5>Created by</h5>
                 <p class="small text-secondary mb-0">Digital Electronics Virtual Lab Team</p>
-                <p class="small text-secondary mb-0">Software Engineer: Parshva Shah</p>
-                <p class="small text-secondary mb-0">Hardware Engineer: Jeet Ambolker</p>
+                <p class="small text-secondary mb-0 d-flex align-items-center justify-content-between">
+                  <span>Software Engineer:</span>
+                  <a href="https://www.linkedin.com/in/parshvashah21/" target="_blank" rel="noopener noreferrer" class="w-50">Mr. Parshva Shah</a>
+                </p>
+                <p class="small text-secondary mb-0 d-flex align-items-center justify-content-between">
+                  <span>Hardware Engineer:</span>
+                  <a href="https://www.linkedin.com/in/jeet-ambolikar-b3a025289/" target="_blank" rel="noopener noreferrer" class="w-50">Mr. Jeet Ambolker</a>
+                </p>
               </div>
             </div>
           </div>

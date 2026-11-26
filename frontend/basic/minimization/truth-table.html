@@ -60,6 +60,32 @@
           </select>
         </div>
       </div>
+      <div class="row mt-3 pt-2 border-top border-secondary border-opacity-25" id="tt-bits-container">
+        <div class="col-6 col-md-3" id="wrapper-bit-a">
+          <div class="form-check form-switch fs-5">
+            <input class="form-check-input" type="checkbox" role="switch" id="bit-switch-a">
+            <label class="form-check-label font-mono text-secondary small" for="bit-switch-a">Bit A</label>
+          </div>
+        </div>
+        <div class="col-6 col-md-3" id="wrapper-bit-b">
+          <div class="form-check form-switch fs-5">
+            <input class="form-check-input" type="checkbox" role="switch" id="bit-switch-b">
+            <label class="form-check-label font-mono text-secondary small" for="bit-switch-b">Bit B</label>
+          </div>
+        </div>
+        <div class="col-6 col-md-3" id="wrapper-bit-c">
+          <div class="form-check form-switch fs-5">
+            <input class="form-check-input" type="checkbox" role="switch" id="bit-switch-c">
+            <label class="form-check-label font-mono text-secondary small" for="bit-switch-c">Bit C</label>
+          </div>
+        </div>
+        <div class="col-6 col-md-3" id="wrapper-bit-d">
+          <div class="form-check form-switch fs-5">
+            <input class="form-check-input" type="checkbox" role="switch" id="bit-switch-d">
+            <label class="form-check-label font-mono text-secondary small" for="bit-switch-d">Bit D</label>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Table Container -->
@@ -81,16 +107,57 @@
       const iSel = document.getElementById('tt-inputs-select');
       const btnExp = document.getElementById('btn-export-csv-page');
 
+      const swA = document.getElementById('bit-switch-a');
+      const swB = document.getElementById('bit-switch-b');
+      const swC = document.getElementById('bit-switch-c');
+      const swD = document.getElementById('bit-switch-d');
+
+      const wrapA = document.getElementById('wrapper-bit-a');
+      const wrapB = document.getElementById('wrapper-bit-b');
+      const wrapC = document.getElementById('wrapper-bit-c');
+      const wrapD = document.getElementById('wrapper-bit-d');
+
+      function syncSwitchesVisibility(gate, numIn) {
+        if (gate === 'NOT') {
+          wrapA.style.display = 'block';
+          wrapB.style.display = 'none';
+          wrapC.style.display = 'none';
+          wrapD.style.display = 'none';
+          iSel.disabled = true;
+        } else {
+          iSel.disabled = false;
+          wrapA.style.display = 'block';
+          wrapB.style.display = numIn >= 2 ? 'block' : 'none';
+          wrapC.style.display = numIn >= 3 ? 'block' : 'none';
+          wrapD.style.display = numIn >= 4 ? 'block' : 'none';
+        }
+      }
+
       function update() {
         const gate = gSel.value;
-        const numIn = parseInt(iSel.value, 10);
-        TruthTableEngine.renderTableHTML('tt-mount-container', gate, gate === 'NOT' ? 1 : numIn);
+        const numIn = gate === 'NOT' ? 1 : parseInt(iSel.value, 10);
+        
+        syncSwitchesVisibility(gate, numIn);
+
+        const currentInputs = {
+          A: swA && swA.checked ? 1 : 0,
+          B: swB && swB.checked ? 1 : 0,
+          C: swC && swC.checked ? 1 : 0,
+          D: swD && swD.checked ? 1 : 0
+        };
+
+        TruthTableEngine.renderTableHTML('tt-mount-container', gate, numIn, currentInputs);
       }
 
       gSel.addEventListener('change', update);
       iSel.addEventListener('change', update);
+      [swA, swB, swC, swD].forEach(sw => {
+        if (sw) sw.addEventListener('change', update);
+      });
+
       btnExp.addEventListener('click', () => {
-        TruthTableEngine.exportCSV(gSel.value, parseInt(iSel.value, 10));
+        const numIn = gSel.value === 'NOT' ? 1 : parseInt(iSel.value, 10);
+        TruthTableEngine.exportCSV(gSel.value, numIn);
         UIEngine.showToast('Truth Table exported as CSV!', 'success');
       });
 

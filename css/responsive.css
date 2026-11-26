@@ -46,8 +46,6 @@ main:not(.container):not(.container-fluid) > *:not(section):not(.container):not(
   max-width: 1400px;
   margin-left: auto;
   margin-right: auto;
-  padding-left: clamp(1rem, 2vw, 1.5rem);
-  padding-right: clamp(1rem, 2vw, 1.5rem);
 }
 
 /* ── 2. Fluid Containers ─────────────────────────────────────────────────── */
@@ -80,7 +78,11 @@ main:not(.container):not(.container-fluid) > *:not(section):not(.container):not(
   overflow: hidden;
   transition: transform var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
-
+@media screen and (max-width: 575){
+  .de-glass-card {
+    width:80%
+  }
+}
 /* ── 4. Forms, Inputs & Converter Grid ───────────────────────────────────── */
 .form-control,
 .form-select {
@@ -310,6 +312,30 @@ main:not(.container):not(.container-fluid) > *:not(section):not(.container):not(
     font-size: 0.9rem;
   }
 
+  /* ── Live Demo card: stack text above SVG ───────────────────────── */
+  .de-glass-card .row {
+    flex-direction: column;
+  }
+
+  .de-glass-card .col-lg-5,
+  .de-glass-card .col-lg-7 {
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: 1 1 100%;
+  }
+
+  .demo-inputs-col {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .demo-switch-row {
+    flex: 1 1 calc(50% - 0.25rem);
+    min-width: 120px;
+    justify-content: flex-start;
+  }
+
   /* Footer on mobile */
   .de-footer {
     padding: 2rem 0 1.25rem 0;
@@ -375,5 +401,16 @@ main:not(.container):not(.container-fluid) > *:not(section):not(.container):not(
   .de-nav-container {
     height: 56px;
     padding: 0 0.65rem;
+  }
+
+  /* Demo inputs: true single-column on 320 px */
+  .demo-inputs-col {
+    flex-direction: column;
+  }
+
+  .demo-switch-row {
+    flex: 1 1 100%;
+    min-width: unset;
+    width: 100%;
   }
 }

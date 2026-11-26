@@ -118,6 +118,27 @@ body > main {
   position: relative;
 }
 
+#nav-item-basic:hover > .de-dropdown-menu,
+#nav-item-combinational:hover > .de-dropdown-menu,
+#nav-item-sequential:hover > .de-dropdown-menu,
+#nav-item-lab:hover > .de-dropdown-menu,
+/* Keep menu open while cursor is inside the menu itself */
+#nav-item-basic > .de-dropdown-menu:hover,
+#nav-item-combinational > .de-dropdown-menu:hover,
+#nav-item-sequential > .de-dropdown-menu:hover,
+#nav-item-lab > .de-dropdown-menu:hover
+{
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Transparent top padding acts as a hover bridge over the gap.
+   The menu uses margin-top:-8px + padding-top:+8px so the
+   invisible zone above the visible box is still pointer-hoverable,
+   keeping the menu open while the cursor crosses the gap. */
+
 .de-nav-link {
   display: inline-flex;
   align-items: center;
@@ -166,7 +187,7 @@ body > main {
 /* ── Dropdown Menus ──────────────────────────────────────────────────────── */
 .de-dropdown-menu {
   position: absolute;
-  top: calc(100% + 12px);
+  top: calc(100% + 4px);   /* reduced from 12px → smaller gap to cross */
   left: 50%;
   transform: translateX(-50%) translateY(8px);
   min-width: 280px;
@@ -177,6 +198,9 @@ body > main {
   border-radius: var(--radius-md);
   box-shadow: var(--glass-shadow);
   padding: 0.65rem;
+  /* Invisible top padding acts as a hover bridge over the remaining gap */
+  margin-top: -8px;
+  padding-top: calc(0.65rem + 8px);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -864,6 +888,9 @@ body > main {
   .de-nav-menu {
     display: none !important;
   }
+  .de-theme-wrapper{
+    display: none;
+  }
   .de-hamburger {
     display: flex !important;
   }
@@ -891,6 +918,25 @@ body > main {
   }
   .de-brand-badge {
     font-size: 0.58rem;
+  }
+  .de-nav-actions{
+    gap: 0.85rem;
+  }
+}
+
+@media (max-width: 375px) {
+  .de-profile-btn {
+    padding: 0.25rem 0.35rem 0.25rem 0.25rem;
+  }
+  .de-avatar-container {
+    width: 28px;
+    height: 28px;
+  }
+  .de-profile-btn i {
+    font-size: 0.85rem;
+  }
+  .de-brand-title {
+    font-size: 0.75rem;
   }
 }
 
