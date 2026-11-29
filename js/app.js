@@ -4,12 +4,43 @@
  */
 
 import { UIEngine } from './ui.js';
-// import { StorageEngine } from './storage.js';
+import { StorageEngine } from './storage.js';
 import { ThemeEngine } from './theme.js';
 
 // ─── Backend API Base URL (matches current hostname on port 5000) ────────────
 export const API_BASE_URL = `${window.location.protocol}//${window.location.hostname}:5000`;
 window.API_BASE_URL = API_BASE_URL;
+
+// ─── Auth Guard for Protected Frontend Routes ───────────────────────────────
+const PROTECTED_ROUTES = new Set([
+  'basic/learn/quiz',
+  'progress',
+  'experiments',
+  'lab/hardware',
+  'lab/simulator'
+]);
+
+(function enforceAuthGuard() {
+  const normalized = (window.location.pathname || '/')
+    .toLowerCase()
+    .replace(/\\/g, '/')
+    .replace(/^\/+|\/+$/g, '')
+    .replace(/\.html$/, '');
+
+  if (PROTECTED_ROUTES.has(normalized)) {
+    if (!StorageEngine.isLoggedIn()) {
+      const nextUrl = window.location.pathname + window.location.search;
+      window.location.replace(`/login?next=${encodeURIComponent(nextUrl)}`);
+    } else {
+      StorageEngine.checkAuthAPI().then(({ authenticated }) => {
+        if (!authenticated) {
+          const nextUrl = window.location.pathname + window.location.search;
+          window.location.replace(`/login?next=${encodeURIComponent(nextUrl)}`);
+        }
+      });
+    }
+  }
+})();
 
 // ─── Apply saved theme IMMEDIATELY (before DOMContentLoaded) ───────────────
 // This prevents a flash of the wrong theme on page load.
@@ -20,20 +51,12 @@ export function detectActivePage(rawPath = window.location.pathname) {
   const path = (rawPath || '/').toLowerCase().replace(/\\/g, '/').replace(/\/+$/, '') || '/';
   const filename = path.split('/').pop().replace(/\.html$/, '');
 
-  // Handle /login with ?next= param
-  if (path.includes('login')) {
-    const params = new URLSearchParams(window.location.search);
-    const next = params.get('next');
-    if (next) {
-      const target = next.replace(/^\/+/, '').toLowerCase();
-      if (['hardware', 'qa', 'quiz'].includes(target)) {
-        return target === 'qa' ? 'quiz' : target;
-      }
-    }
-    return 'login';
-  }
+  // Handle /login and /signup
+  if (path.includes('login')) return 'login';
+  if (path.includes('signup')) return 'signup';
 
   // Exact / specific module checks (checked BEFORE folder names like 'learn')
+  if (path.includes('gates')) return 'gates';
   if (path.includes('simulator')) return 'simulator';
   if (path.includes('hardware')) return 'hardware';
   if (path.includes('truth-table')) return 'truth-table';
@@ -75,3 +98,5 @@ document.addEventListener('DOMContentLoaded', () => {
   // 4. Log startup
   console.log(`[DE Virtual Lab] Bootstrapped page: ${activePage} | Theme: ${savedMode} → ${ThemeEngine.resolveMode(savedMode)}`);
 });
+
+

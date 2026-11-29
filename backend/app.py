@@ -1,34 +1,54 @@
+import os
 from flask import Flask, jsonify
 from flask_cors import CORS
-import os
 
-try:
-    from backend.db import init_db, check_db_connection
-except ImportError:
-    from db import init_db, check_db_connection
-
-app = Flask(__name__)
-app.secret_key = os.environ.get('FLASK_SECRET_KEY') or os.urandom(24)
-
-# Allow cross-origin requests from the frontend server (e.g., port 8000 on localhost or LAN IP)
-CORS(app, resources={r"/api/*": {"origins": "*"}})
-
-# Initialize PostgreSQL database integration
-init_db(app)
+from backend.db import init_db, check_db_connection
+from backend.auth.routes import auth_bp
+from backend.simulator.routes import simulator_bp
+from backend.progress.routes import progress_bp
+from backend.hardware.routes import hardware_bp
 
 
-@app.route('/api/health')
-def health():
-    return jsonify({'status': 'ok', 'service': 'backend'}), 200
+def create_app():
+    """Application factory for Digital Electronics Virtual Lab backend."""
+    app = Flask(__name__)
+    app.secret_key = os.environ.get('FLASK_SECRET_KEY', 'de-virtual-lab-secret-key-2026')
+
+    # Allow cross-origin requests from the frontend server (e.g., port 8000 on localhost or LAN IP)
+    CORS(app, resources={r"/api/*": {"origins": "*"}}, supports_credentials=True)
+
+    # Initialize PostgreSQL database integration
+    init_db(app)
+
+    # Register modular API blueprints:
+    # 1. Auth: /api/auth (check, register, login, logout)
+    app.register_blueprint(auth_bp)
+
+    # 2. Simulator: /api/circuits (CRUD, cloud save, components & SVG points)
+    app.register_blueprint(simulator_bp)
+
+    # 3. Progress: /api/progress (metrics calculation, experiment progress, activities)
+    app.register_blueprint(progress_bp)
+
+    # 4. Hardware: /api/hardware (trainer kit boards, TTL ICs, status & controls)
+    app.register_blueprint(hardware_bp)
+
+    # Health Checks
+    @app.route('/api/health')
+    def health():
+        return jsonify({'status': 'ok', 'service': 'backend'}), 200
+
+    @app.route('/api/health/db')
+    def health_db():
+        ok, error = check_db_connection()
+        if ok:
+            return jsonify({'status': 'ok', 'database': 'connected'}), 200
+        return jsonify({'status': 'error', 'database': 'disconnected', 'detail': error}), 500
+
+    return app
 
 
-@app.route('/api/health/db')
-def health_db():
-    ok, error = check_db_connection()
-    if ok:
-        return jsonify({'status': 'ok', 'database': 'connected'}), 200
-    return jsonify({'status': 'error', 'database': 'disconnected', 'detail': error}), 500
-
+app = create_app()
 
 if __name__ == '__main__':
     port = int(os.getenv('BACKEND_PORT', 5000))

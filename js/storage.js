@@ -6,6 +6,7 @@
 
 const STORAGE_KEYS = {
   // LocalStorage Keys
+  AUTH_USER: 'de_auth_user',
   USER_PROGRESS: 'de_user_progress',
   COMPLETED_EXPERIMENTS: 'de_completed_experiments',
   QUIZ_SCORES: 'de_quiz_scores',
@@ -18,6 +19,95 @@ const STORAGE_KEYS = {
 };
 
 export const StorageEngine = {
+  // --- AUTH METHODS ---
+
+  getUser() {
+    try {
+      const data = localStorage.getItem(STORAGE_KEYS.AUTH_USER);
+      return data ? JSON.parse(data) : null;
+    } catch (e) {
+      return null;
+    }
+  },
+
+  isLoggedIn() {
+    return Boolean(this.getUser());
+  },
+
+  getToken() {
+    const user = this.getUser();
+    return user ? (user.token || null) : null;
+  },
+
+  getAuthHeaders() {
+    const headers = { 'Content-Type': 'application/json' };
+    const token = this.getToken();
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+      headers['X-Auth-Token'] = token;
+    }
+    return headers;
+  },
+
+  login(userData) {
+    if (!userData) return null;
+    const token = userData.token || this.getToken();
+    const user = {
+      id: userData.id,
+      username: (userData.username || '').trim(),
+      email: (userData.email || '').trim(),
+      name: (userData.name || userData.full_name || userData.username || 'Student').trim(),
+      rollNo: (userData.rollNo || userData.roll_no || '').trim(),
+      role: userData.role || 'student',
+      avatarUrl: userData.avatar_url || userData.avatarUrl || '/assets/icons/profile_avatar.png',
+      token
+    };
+    localStorage.setItem(STORAGE_KEYS.AUTH_USER, JSON.stringify(user));
+    return user;
+  },
+
+  async logout() {
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        credentials: 'include'
+      });
+    } catch (err) {
+      console.warn('Backend logout call error:', err);
+    }
+    localStorage.removeItem(STORAGE_KEYS.AUTH_USER);
+  },
+
+  /**
+   * Query the /api/auth/check endpoint to verify if device is logged in.
+   * Syncs local storage state with the backend DB response.
+   */
+  async checkAuthAPI() {
+    try {
+      const res = await fetch('/api/auth/check', {
+        method: 'GET',
+        headers: this.getAuthHeaders(),
+        credentials: 'include'
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.authenticated && data.user) {
+          const updated = this.login({ ...data.user, token: this.getToken() });
+          return { authenticated: true, user: updated };
+        } else {
+          localStorage.removeItem(STORAGE_KEYS.AUTH_USER);
+          return { authenticated: false, user: null };
+        }
+      }
+    } catch (err) {
+      console.warn('Auth check API unavailable:', err);
+    }
+    // Fallback to local storage if API is temporarily unreachable
+    const local = this.getUser();
+    return { authenticated: Boolean(local), user: local };
+  },
+
   // --- LOCAL STORAGE METHODS ---
 
   /**

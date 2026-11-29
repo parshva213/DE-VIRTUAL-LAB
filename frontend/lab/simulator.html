@@ -3,115 +3,247 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Flagship Simulator — DE Virtual Lab</title>
-  <meta name="description" content="Interactive Digital Electronics Circuit Simulator with hardware Web Serial API sync, live signal propagation, SVG vector rendering, and truth tables.">
+  <title>Digital Circuit Simulator — DE Virtual Lab</title>
+  <meta name="description" content="Digital Electronics Circuit Simulator: drag-and-drop 2 to 8 input gates, interactive wiring, cloud project saving and real-time digital logic evaluation.">
 
+  <!-- Fonts & Icons -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <link rel="stylesheet" href="/css/style.css">
-  <link rel="stylesheet" href="../css/simulator.css">
-  <link rel="stylesheet" href="/css/responsive.css">
-</head>
-<body>
 
+  <!-- jQuery UI Theme CSS -->
+  <link rel="stylesheet" href="https://code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css">
+
+  <!-- Core App Stylesheets -->
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/responsive.css">
+  <link rel="stylesheet" href="/css/simulator.css">
+  <link rel="stylesheet" href="/css/screen-guard.css">
+</head>
+<body class="cedar-body">
+  <!-- Dynamic Navbar Mount -->
   <div id="navbar-mount"></div>
 
-  <main class="px-4 py-3">
-
-    <!-- ── Page Header ─────────────────────────── -->
-    <div class="row align-items-center mb-3">
-      <div class="col">
-        <h1 class="fw-bold text-white fs-3 mb-1">
-          <i class="bi bi-sliders text-info me-2"></i>Digital Circuit Simulator
-        </h1>
-        <p class="text-secondary small mb-0">Toggle switch inputs or connect physical hardware — watch the circuit respond in real-time.</p>
-      </div>
-      <div class="col-auto d-flex gap-2">
-        <button id="btn-reset-simulator" class="btn btn-outline-secondary btn-sm rounded-pill font-mono px-3">
-          <i class="bi bi-arrow-counterclockwise me-1"></i>Reset
-        </button>
-      </div>
+  <!-- ═══════════════════════════════════════════════════════════════════════
+       SCREEN SIZE GUARD — Shown only on screens < 1024px wide
+       Hides entire page content and informs user to switch to laptop/desktop
+  ═══════════════════════════════════════════════════════════════════════════ -->
+  <div class="screen-guard-overlay" id="screen-guard" role="alert" aria-live="polite">
+    <!-- Animated Monitor Icon -->
+    <div class="screen-guard-icon">
+      <svg class="monitor-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2" y="3" width="20" height="14" rx="2"/>
+        <path d="M8 21h8M12 17v4"/>
+        <path d="M7 8h2m2 0h6"/>
+        <path d="M7 11h4m2 0h3"/>
+      </svg>
     </div>
 
-      <div class="d-flex flex-column gap-3">
+    <!-- Title -->
+    <h2 class="screen-guard-title">
+      <span class="accent">Circuit Simulator</span> needs<br>a bigger screen
+    </h2>
 
-        <!-- SVG Schematic Stage -->
-        <div class="de-glass-card canvas-wrap">
-          <div class="canvas-topbar">
-            <span class="badge de-badge-cyan font-mono">
-              <i class="bi bi-diagram-3-fill me-1"></i>Live Vector Schematic
-            </span>
-            <div class="section-label mb-2">
-            <i class="bi bi-cpu me-1"></i>SELECT LOGIC GATE
-          </div>
-          <select id="gate-select" class="form-select de-select font-mono mb-3" style="max-width: 500px;">
-            <option value="AND">AND Gate</option>
-            <option value="OR">OR Gate</option>
-            <option value="NOT">NOT Gate (Inverter)</option>
-            <option value="NAND">NAND Gate (Universal)</option>
-            <option value="NOR">NOR Gate (Universal)</option>
-            <option value="XOR">XOR Gate (Exclusive OR)</option>
-            <option value="XNOR">XNOR Gate (Equivalence)</option>
-          </select>
-            <span class="badge de-badge-green font-mono" id="flow-badge">Signal Flow Active</span>
-          </div>
-          <div class="canvas-body">
-            <svg id="circuit-svg-stage" class="circuit-svg" viewBox="0 0 600 260" preserveAspectRatio="xMidYMid meet"></svg>
-          </div>
+    <div class="screen-guard-divider"></div>
+
+    <!-- Subtitle -->
+    <p class="screen-guard-subtitle">
+      The logic simulator uses a full drag-and-drop canvas with component palettes
+      and wiring tools that require a laptop or desktop display to work properly.
+    </p>
+
+    <!-- Requirements chips -->
+    <div class="screen-guard-chips">
+      <span class="screen-guard-chip">
+        <i class="bi bi-display"></i> Min width: 1024px
+      </span>
+      <span class="screen-guard-chip">
+        <i class="bi bi-laptop"></i> Laptop or Desktop
+      </span>
+      <span class="screen-guard-chip">
+        <i class="bi bi-arrows-angle-expand"></i> Landscape orientation
+      </span>
+    </div>
+
+    <!-- Live width indicator -->
+    <p class="screen-guard-width-badge">
+      Your current screen width: <span class="live-width" id="sg-live-width">—</span>px
+    </p>
+  </div>
+
+  <!-- Cedar Logic Full-Screen Simulator Layout -->
+  <main class="cedar-layout screen-guard-page-content" id="cedar-main-layout">
+    <!-- ── LEFT ASIDE: 10 Categories + Gates Matrix + User Projects DB List ── -->
+    <aside class="cedar-sidebar" id="cedar-sidebar">
+
+      <!-- ─── Sidebar Header ─────────────────────────────────── -->
+      <div class="csb-header">
+        <div class="csb-header-left">
+          <svg class="csb-logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="6" cy="6" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="12" cy="18" r="2"/>
+            <path d="M6 8v2a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"/><path d="M12 14v2"/>
+          </svg>
+          <span class="csb-header-title">Circuit Components</span>
         </div>
-
-        <!-- Bottom row: Truth Table + Boolean Expression -->
-        <div class="row g-3">
-          <div class="col-md-7">
-            <div class="de-glass-card p-3 h-100">
-              <div class="d-flex justify-content-between align-items-center mb-3">
-                <h6 class="fw-bold text-white mb-0">
-                  <i class="bi bi-table text-success me-2"></i>Truth Table Preview
-                </h6>
-                <button id="btn-export-csv" class="btn btn-outline-success btn-sm rounded-pill font-mono">
-                  <i class="bi bi-download me-1"></i>Export CSV
-                </button>
-              </div>
-              <div id="truth-table-mount"></div>
-            </div>
-          </div>
-
-          <div class="col-md-5">
-            <div class="de-glass-card p-3 h-100">
-              <h6 class="fw-bold text-white mb-3">
-                <i class="bi bi-calculator text-warning me-2"></i>Boolean Expression
-              </h6>
-              <div class="bool-expr-box mb-3">
-                <div id="boolean-expression-display" class="font-mono fw-bold text-info fs-5">Y = A · B</div>
-              </div>
-              <div class="small text-secondary">
-                <p class="mb-1"><i class="bi bi-info-circle me-1"></i><strong>SOP Form:</strong> Sum of Products from HIGH outputs.</p>
-                <p class="mb-0"><i class="bi bi-lightning-charge me-1"></i><strong>Propagation Delay:</strong> ~10 ns (simulated).</p>
-              </div>
-            </div>
-          </div>
+        <div class="csb-header-badge">
+          <i class="bi bi-cpu me-1"></i>Library
         </div>
-
       </div>
+
+      <!-- ─── 1. Categories List ─────────────────────────────── -->
+      <div class="csb-section-label">
+        <i class="bi bi-grid-3x3-gap"></i>
+        <span>Categories</span>
+      </div>
+      <div class="cedar-cat-list" id="cedar-categories-list">
+        <!-- Rendered by cedarSimulator.js -->
+      </div>
+
+      <!-- ─── 2. Component Palette ───────────────────────────── -->
+      <div class="csb-section-label csb-section-label--palette" id="csb-palette-label">
+        <i class="bi bi-box-seam"></i>
+        <span>Components</span>
+        <span class="csb-palette-category-name" id="csb-active-cat-name">Basic Gates</span>
+      </div>
+      <div class="cedar-palette-container" id="cedar-palette-items">
+        <!-- Rendered dynamically based on selected category -->
+      </div>
+
+      <!-- ─── 3. Saved Projects Panel ────────────────────────── -->
+      <div class="cedar-projects-panel">
+        <div class="csb-projects-header">
+          <div class="csb-projects-header-left">
+            <i class="bi bi-cloud-fill csb-cloud-icon"></i>
+            <span class="csb-projects-title">My Projects</span>
+          </div>
+          <div class="csb-projects-actions">
+            <button id="btn-save-project" class="csb-btn csb-btn--save" title="Save current circuit">
+              <i class="bi bi-cloud-arrow-up"></i>
+              <span>Save</span>
+            </button>
+            <button id="btn-new-project" class="csb-btn csb-btn--new" title="New blank circuit">
+              <i class="bi bi-plus-lg"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- User Projects Scrollable List -->
+        <div class="user-projects-list" id="user-projects-list">
+          <!-- Populated from /api/circuits -->
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- ── RIGHT AREA: Top Simulation Controls + jQuery UI Interactive Canvas ── -->
+    <section class="cedar-workspace-area">
+      <!-- Cedar Top Simulation Toolbar -->
+      <div class="cedar-toolbar">
+        <!-- Left: Project Name Display -->
+        <div class="cedar-toolbar-left">
+          <i class="bi bi-file-earmark-code cedar-proj-icon"></i>
+          <div class="cedar-toolbar-title-box">
+            <span id="project-title-display" class="font-mono">Untitled Circuit</span>
+            <span class="cedar-toolbar-subtitle font-mono">Drag components • Connect pins</span>
+          </div>
+        </div>
+
+        <!-- Center: Simulation Playback Controls -->
+        <div class="cedar-toolbar-center">
+          <button id="btn-sim-run" class="btn btn-sm btn-success font-mono" title="Pause / Resume simulation">
+            <i class="bi bi-pause-fill"></i><span>Pause</span>
+          </button>
+          <!-- <button id="btn-sim-step" class="btn btn-sm btn-outline-info font-mono" title="Step one clock pulse">
+            <i class="bi bi-skip-forward-fill"></i><span>Step</span>
+          </button> -->
+          <span id="sim-status-badge" class="badge de-badge-green font-mono">SIMULATION ACTIVE</span>
+        </div>
+
+        <!-- Right: Canvas & Export Controls -->
+        <div class="cedar-toolbar-right">
+          <!-- Undo / Redo -->
+          <div class="btn-group btn-group-sm" role="group" aria-label="Undo and Redo">
+            <button id="btn-undo" class="btn btn-outline-secondary font-mono" title="Undo (Ctrl+Z)">
+              <i class="bi bi-arrow-counterclockwise"></i><span>Undo</span>
+            </button>
+            <button id="btn-redo" class="btn btn-outline-secondary font-mono" title="Redo (Ctrl+Y)">
+              <i class="bi bi-arrow-clockwise"></i><span>Redo</span>
+            </button>
+          </div>
+          <!-- Quick Save -->
+          <button id="btn-quick-save" class="cedar-toolbar-btn cedar-toolbar-btn--save" title="Quick save (Ctrl+S) — updates current project in place">
+            <i class="bi bi-floppy2-fill"></i>
+            <span>Save</span>
+          </button>
+          <div class="cedar-toolbar-divider"></div>
+          <!-- Fullscreen Simulator Toggle Button -->
+          <button id="btn-fullscreen" class="btn btn-sm btn-outline-info font-mono" title="Simulate in Fullscreen">
+            <i class="bi bi-arrows-fullscreen"></i><span>Fullscreen</span>
+          </button>
+          <div class="cedar-toolbar-divider"></div>
+          <!-- Zoom Controls -->
+          <div class="cedar-zoom-controls" role="group" aria-label="Canvas zoom">
+            <button id="btn-zoom-out" class="btn btn-sm btn-outline-secondary" title="Zoom out"><i class="bi bi-dash-lg"></i></button>
+            <button id="btn-zoom-reset" class="btn btn-sm btn-outline-secondary font-mono" title="Reset zoom">100%</button>
+            <button id="btn-zoom-in" class="btn btn-sm btn-outline-secondary" title="Zoom in"><i class="bi bi-plus-lg"></i></button>
+          </div>
+          <!-- Export SVG -->
+          <button id="btn-export-svg" class="btn btn-sm btn-outline-secondary font-mono" title="Export as SVG">
+            <i class="bi bi-download"></i><span>SVG</span>
+          </button>
+          <!-- Clear Canvas -->
+          <button id="btn-clear-canvas" class="btn btn-sm btn-outline-danger font-mono" title="Clear canvas">
+            <i class="bi bi-trash"></i><span>Clear</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Canvas Scrollable Workspace with SVG Wires Overlay -->
+      <div class="circuit-canvas-wrap">
+        <div id="circuit-canvas-viewport">
+          <div id="circuit-canvas-workspace">
+            <!-- Dynamic SVG Wiring Layer (renders bezier/orthogonal wires between terminals) -->
+            <svg id="wires-svg-layer" xmlns="http://www.w3.org/2000/svg"></svg>
+            <!-- Placed Components are mounted here via jQuery UI -->
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <div id="footer-mount"></div>
+  
+  <!-- jQuery & jQuery UI -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
 
+  <!-- Bootstrap 5 Bundle -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+  <!-- Main App JS Bootstrapper -->
   <script type="module" src="/js/app.js"></script>
+
+  <!-- Initialize Cedar Logic Simulator -->
   <script type="module">
-    import { SimulatorController } from '../js/simulator.js';
-    document.addEventListener('DOMContentLoaded', () => {
-      SimulatorController.init();
+    import { CedarSimulator } from '/js/cedarSimulator.js';
+
+    $(document).ready(() => {
+      CedarSimulator.init();
     });
-    document.getElementById('btn-reset-simulator').addEventListener('click', () => {
-      document.getElementById('gate-select').value = 'AND';
-      SimulatorController.state.selectedGate = 'AND';
-      SimulatorController.onStateChange();
-    });
+  </script>
+
+  <!-- Screen Guard: live width ticker -->
+  <script>
+    (function () {
+      var badge = document.getElementById('sg-live-width');
+      function updateWidth() {
+        if (badge) badge.textContent = window.innerWidth;
+      }
+      updateWidth();
+      window.addEventListener('resize', updateWidth);
+    })();
   </script>
 </body>
 </html>

@@ -7,8 +7,9 @@ CREATE TABLE IF NOT EXISTS users (
     email           VARCHAR(255) NOT NULL UNIQUE,
     password_hash   TEXT NOT NULL,
     full_name       VARCHAR(120),
+    avatar_url      TEXT NOT NULL DEFAULT '/assets/icons/profile_avatar.png',
     role            VARCHAR(20) NOT NULL DEFAULT 'student'
-                    CHECK (role IN ('student', 'instructor', 'admin')),
+                    CHECK (role IN ('student', 'instructor', 'tester', 'admin')),
     is_active       BOOLEAN NOT NULL DEFAULT TRUE,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()

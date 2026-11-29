@@ -931,3 +931,174 @@ label,
 [data-theme="light"] .de-footer a {
   color: #334155 !important;
 }
+
+/* ──────────────────────────────────────────────────────────────────────────
+   LIGHT THEME REFINED COLOR PALETTE & COMPONENT STYLING
+   ────────────────────────────────────────────────────────────────────────── */
+
+/* Cards, Glassmorphism & Containers */
+[data-theme="light"] .de-glass-card {
+  background: #ffffff !important;
+  border-color: rgba(203, 213, 225, 0.8) !important;
+  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.04) !important;
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .de-glass-card:hover {
+  border-color: rgba(2, 132, 199, 0.4) !important;
+  box-shadow: 0 10px 25px -3px rgba(15, 23, 42, 0.1) !important;
+}
+
+[data-theme="light"] .feature-card {
+  background: #ffffff !important;
+}
+
+[data-theme="light"] .feature-card h3 {
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .feature-card p {
+  color: #475569 !important;
+}
+
+/* Buttons */
+[data-theme="light"] .btn-de-primary {
+  background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35) !important;
+}
+
+[data-theme="light"] .btn-de-primary:hover {
+  background: linear-gradient(135deg, #0369a1 0%, #1d4ed8 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 20px rgba(2, 132, 199, 0.45) !important;
+}
+
+[data-theme="light"] .btn-de-secondary {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05) !important;
+}
+
+[data-theme="light"] .btn-de-secondary:hover {
+  background: #f1f5f9 !important;
+  border-color: #0284c7 !important;
+  color: #0284c7 !important;
+}
+
+[data-theme="light"] .btn-outline-secondary {
+  color: #475569 !important;
+  border-color: #cbd5e1 !important;
+  background: #ffffff !important;
+}
+
+[data-theme="light"] .btn-outline-secondary:hover {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+  border-color: #94a3b8 !important;
+}
+
+[data-theme="light"] .btn-outline-info {
+  color: #0284c7 !important;
+  border-color: #0284c7 !important;
+  background: #ffffff !important;
+}
+
+[data-theme="light"] .btn-outline-info:hover,
+[data-theme="light"] .btn-outline-info.active {
+  background: #0284c7 !important;
+  color: #ffffff !important;
+  border-color: #0284c7 !important;
+}
+
+[data-theme="light"] .btn-outline-success {
+  color: #059669 !important;
+  border-color: #059669 !important;
+  background: #ffffff !important;
+}
+
+[data-theme="light"] .btn-outline-success:hover {
+  background: #059669 !important;
+  color: #ffffff !important;
+}
+
+/* Form Controls & Inputs */
+[data-theme="light"] .form-control,
+[data-theme="light"] .form-select,
+[data-theme="light"] .de-select,
+[data-theme="light"] .de-input {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+[data-theme="light"] .form-control:focus,
+[data-theme="light"] .form-select:focus,
+[data-theme="light"] .de-select:focus,
+[data-theme="light"] .de-input:focus {
+  background-color: #ffffff !important;
+  border-color: #0284c7 !important;
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.18) !important;
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .form-label {
+  color: #334155 !important;
+  font-weight: 600;
+}
+
+/* Switches & Toggles */
+[data-theme="light"] .form-check-input.de-toggle {
+  background-color: #cbd5e1 !important;
+  border-color: #94a3b8 !important;
+}
+
+[data-theme="light"] .form-check-input.de-toggle:checked {
+  background-color: #059669 !important;
+  border-color: #059669 !important;
+  box-shadow: 0 0 10px rgba(5, 150, 105, 0.4) !important;
+}
+
+/* Badges */
+[data-theme="light"] .de-badge-cyan {
+  background: #e0f2fe !important;
+  color: #0369a1 !important;
+  border-color: #bae6fd !important;
+}
+
+[data-theme="light"] .de-badge-green {
+  background: #dcfce7 !important;
+  color: #15803d !important;
+  border-color: #bbf7d0 !important;
+}
+
+[data-theme="light"] .de-badge-amber {
+  background: #fef3c7 !important;
+  color: #b45309 !important;
+  border-color: #fde68a !important;
+}
+
+[data-theme="light"] .de-badge-purple {
+  background: #f3e8ff !important;
+  color: #7e22ce !important;
+  border-color: #e9d5ff !important;
+}
+
+/* Generic dark backgrounds replacement in light mode */
+[data-theme="light"] .bg-dark {
+  background-color: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .bg-dark span {
+  color: inherit;
+}
+
+[data-theme="light"] .alert-info {
+  background-color: #f0f9ff !important;
+  border-color: #bae6fd !important;
+  color: #0369a1 !important;
+}

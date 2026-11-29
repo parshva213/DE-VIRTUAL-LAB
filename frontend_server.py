@@ -1,11 +1,15 @@
 import os
-from flask import Flask, send_from_directory, abort
+import requests
+from flask import Flask, Response, send_from_directory, abort, request, redirect
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 FRONTEND_DIR = os.path.join(BASE_DIR, 'frontend')
+SRC_DIR = os.path.join(FRONTEND_DIR, 'src')
 CSS_DIR = os.path.join(BASE_DIR, 'css')
 JS_DIR = os.path.join(BASE_DIR, 'js')
 ASSETS_DIR = os.path.join(BASE_DIR, 'assets')
+BACKEND_HOST = os.getenv('BACKEND_HOST', '127.0.0.1')
+BACKEND_PORT = int(os.getenv('BACKEND_PORT', 5000))
 
 frontend_app = Flask(__name__, static_folder=FRONTEND_DIR)
 
@@ -25,6 +29,12 @@ def serve_assets(filename):
     return send_from_directory(ASSETS_DIR, filename)
 
 
+@frontend_app.route('/src/<path:filename>')
+def serve_src(filename):
+    mimetype = 'application/javascript' if filename.endswith(('.jsx', '.js', '.mjs', '.ts', '.tsx')) else None
+    return send_from_directory(SRC_DIR, filename, mimetype=mimetype)
+
+
 @frontend_app.route('/<path:sub>/css/<path:filename>')
 def serve_sub_css(sub, filename):
     return send_from_directory(CSS_DIR, filename)
@@ -40,13 +50,36 @@ def serve_sub_assets(sub, filename):
     return send_from_directory(ASSETS_DIR, filename)
 
 
+@frontend_app.route('/api/<path:subpath>', methods=['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'])
+def proxy_api(subpath):
+    target_url = f"http://{BACKEND_HOST}:{BACKEND_PORT}/api/{subpath}"
+    headers = {k: v for k, v in request.headers if k.lower() != 'host'}
+    try:
+        resp = requests.request(
+            method=request.method,
+            url=target_url,
+            params=request.args,
+            headers=headers,
+            data=request.get_data(),
+            cookies=request.cookies,
+            allow_redirects=False,
+            timeout=15,
+        )
+    except requests.RequestException as exc:
+        return {'error': 'Backend unavailable', 'detail': str(exc)}, 502
+
+    excluded_headers = {'content-encoding', 'content-length', 'transfer-encoding', 'connection'}
+    response_headers = [(k, v) for k, v in resp.raw.headers.items() if k.lower() not in excluded_headers]
+    return Response(resp.content, resp.status_code, response_headers)
+
+
 @frontend_app.route('/')
 def home():
     return send_from_directory(FRONTEND_DIR, 'index.html')
 
 
 @frontend_app.route('/<path:page>')
-def serve_page(page):
+def serve_page_root(page):
     candidate = page if page.endswith('.html') else f"{page}.html"
     file_path = os.path.join(FRONTEND_DIR, candidate)
     if os.path.exists(file_path):
@@ -57,7 +90,9 @@ def serve_page(page):
         return send_from_directory(FRONTEND_DIR, page)
 
     alias_map = {
+        'gates': 'lab/gates.html',
         'simulator': 'lab/simulator.html',
+        'hardware': 'lab/hardware.html',
         'learn': 'basic/learn/hub.html',
         'hub': 'basic/learn/hub.html',
         'quiz': 'basic/learn/quiz.html',
@@ -65,7 +100,10 @@ def serve_page(page):
         'boolean': 'basic/minimization/boolean.html',
         'kmap': 'basic/minimization/kmap.html',
         'truth-table': 'basic/minimization/truth-table.html',
-        'hardware': 'lab/hardware.html',
+        'experiments': 'experiments.html',
+        'progress': 'progress.html',
+        'login': 'login.html',
+        'signup': 'signup.html',
     }
     cleaned = page.strip('/')
     if cleaned in alias_map:

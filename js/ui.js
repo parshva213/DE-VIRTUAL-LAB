@@ -4,6 +4,8 @@
  * Prefix: de-
  */
 
+import { StorageEngine } from './storage.js';
+
 export const UIEngine = {
   /**
    * Display a floating Toast Notification
@@ -111,7 +113,18 @@ export const UIEngine = {
     };
 
     const isBasicActive = ['hub', 'quiz', 'boolean', 'kmap', 'truth-table', 'learn'].includes(activePage);
-    const isLabActive = ['simulator', 'hardware'].includes(activePage);
+    const isLabActive = ['gates', 'simulator', 'hardware'].includes(activePage);
+
+    // User authentication state for profile header
+    const currentUser = StorageEngine.getUser();
+    const isLoggedIn = Boolean(currentUser);
+    const userRole = isLoggedIn ? (currentUser.role || 'DE Student') : 'Visitor';
+    const userName = isLoggedIn ? (currentUser.name || currentUser.username || 'Student') : 'Visitor';
+    const userRollNo = (isLoggedIn && currentUser.rollNo) ? `Roll #${currentUser.rollNo}` : '';
+    const userProgressObj = isLoggedIn ? StorageEngine.getUserProgress() : null;
+    const progressPercent = isLoggedIn
+      ? Math.min(100, Math.max(10, Math.round(((userProgressObj?.labsCompleted || 0) * 15) + ((userProgressObj?.quizzesTaken || 0) * 10) + 20)))
+      : 0;
 
     navbarMount.innerHTML = `
       <header class="de-header" id="de-header">
@@ -227,7 +240,7 @@ export const UIEngine = {
               </div>
             </li>
 
-            <!-- ── 5th: Lab (Simulator & Hardware Connection) ── -->
+            <!-- ── 5th: Lab (Gates, Simulator & Hardware) ── -->
             <li class="de-nav-item de-has-dropdown" id="nav-item-lab">
               <a class="de-nav-link ${isLabActive ? 'active' : ''}" href="javascript:void(0)" id="nav-trigger-lab" role="button" aria-expanded="false">
                 <i class="bi bi-flask-fill"></i> Lab <i class="bi bi-chevron-down de-caret"></i>
@@ -235,19 +248,27 @@ export const UIEngine = {
               <div class="de-dropdown-menu" id="dropdown-lab">
                 <div class="de-dropdown-header">Virtual & Physical Labs</div>
                 
-                <a class="de-dropdown-item ${activePage === 'simulator' ? 'active' : ''}" href="${getLink('lab', 'simulator')}">
+                <a class="de-dropdown-item ${activePage === 'gates' ? 'active' : ''}" href="${getLink('lab', 'gates')}">
                   <div class="de-dropdown-icon de-icon-cyan"><i class="bi bi-cpu-fill"></i></div>
                   <div class="de-dropdown-content">
-                    <span class="de-dropdown-title">Simulator</span>
+                    <span class="de-dropdown-title">Gates</span>
                     <span class="de-dropdown-desc">Interactive logic gate circuit schematic with live signal propagation</span>
+                  </div>
+                </a>
+
+                <a class="de-dropdown-item ${activePage === 'simulator' ? 'active' : ''}" href="${getLink('lab', 'simulator')}">
+                  <div class="de-dropdown-icon de-icon-purple"><i class="bi bi-sliders"></i></div>
+                  <div class="de-dropdown-content">
+                    <span class="de-dropdown-title">Simulator</span>
+                    <span class="de-dropdown-desc">Interactive breadboard circuit builder and drag-and-drop workspace</span>
                   </div>
                 </a>
 
                 <a class="de-dropdown-item ${activePage === 'hardware' ? 'active' : ''}" href="${getLink('lab', 'hardware')}">
                   <div class="de-dropdown-icon de-icon-green"><i class="bi bi-usb-symbol"></i></div>
                   <div class="de-dropdown-content">
-                    <span class="de-dropdown-title">Hardware Connection</span>
-                    <span class="de-dropdown-desc">Connect physical Arduino / Micro:bit boards via Web Serial API</span>
+                    <span class="de-dropdown-title">Hardware</span>
+                    <span class="de-dropdown-desc">Microcontroller serial console, pin monitors & hardware interface</span>
                   </div>
                 </a>
               </div>
@@ -286,9 +307,9 @@ export const UIEngine = {
               <button type="button" class="de-profile-btn" id="de-profile-btn" aria-label="User Profile" aria-expanded="false">
                 <div class="de-avatar-container">
                   <img src="${assetBase}/icons/profile_avatar.png" onerror="this.onerror=null; this.src='/assets/icons/profile_avatar.png';" alt="Avatar" class="de-avatar-img">
-                  <span class="de-avatar-status" title="Status: Online"></span>
+                  <span class="de-avatar-status" title="Status: ${isLoggedIn ? 'Online' : 'Visitor'}"></span>
                 </div>
-                <span class="de-profile-name">Student</span>
+                <span class="de-profile-name">${isLoggedIn ? userName : 'Visitor'}</span>
                 <i class="bi bi-chevron-down de-caret"></i>
               </button>
 
@@ -297,8 +318,12 @@ export const UIEngine = {
                 <div class="de-profile-card-header">
                   <img src="${assetBase}/icons/profile_avatar.png" onerror="this.onerror=null; this.src='/assets/icons/profile_avatar.png';" alt="Profile" class="de-profile-card-avatar">
                   <div class="de-profile-card-info">
-                    <span class="de-profile-card-name">Digital Scholar</span>
-                    <span class="de-profile-card-role">DE Student • Roll #24B-01</span>
+                    ${isLoggedIn ? `
+                      <span class="de-profile-card-name">${userName}</span>
+                      <span class="de-profile-card-role">${userRole}${userRollNo ? ' • ' + userRollNo : ''}</span>
+                    ` : `
+                      <span class="de-profile-card-role text-info fw-bold">Visitor</span>
+                    `}
                   </div>
                 </div>
 
@@ -306,41 +331,49 @@ export const UIEngine = {
                 <div class="de-profile-progress-bar">
                   <div class="de-progress-label">
                     <span>Curriculum Progress</span>
-                    <span class="text-info font-mono">75%</span>
+                    <span class="text-info font-mono">${progressPercent}%</span>
                   </div>
                   <div class="de-progress-track">
-                    <div class="de-progress-fill" style="width: 75%;"></div>
+                    <div class="de-progress-fill" style="width: ${progressPercent}%;"></div>
                   </div>
                 </div>
 
                 <!-- Profile Menu Links -->
-                <ul class="de-profile-menu">
-                  <li>
-                    <a href="${getLink('root', 'progress')}" class="de-profile-menu-link">
-                      <i class="bi bi-graph-up-arrow"></i> My Progress & Badges
-                    </a>
-                  </li>
-                  <li>
-                    <a href="${getLink('root', 'experiments')}" class="de-profile-menu-link">
-                      <i class="bi bi-journal-check"></i> Lab Manual Experiments
-                    </a>
-                  </li>
-                  <li>
-                    <a href="${getLink('basic', 'learn/quiz')}" class="de-profile-menu-link">
-                      <i class="bi bi-patch-question-fill"></i> Self Assessment Quiz
-                    </a>
-                  </li>
-                  <li>
-                    <a href="${getLink('lab', 'hardware')}" class="de-profile-menu-link">
-                      <i class="bi bi-usb-plug-fill"></i> Hardware Device Link
-                    </a>
-                  </li>
-                  <li class="de-profile-divider"></li>
-                  <li>
-                    <a href="${getLink('root', 'login')}" class="de-profile-menu-link de-profile-signout">
-                      <i class="bi bi-box-arrow-right"></i> Sign In / Switch Account
-                    </a>
-                  </li>
+                <ul class="de-profile-menu" id="de-profile-menu-items">
+                  ${isLoggedIn ? `
+                    <li>
+                      <a href="${getLink('root', 'progress')}" class="de-profile-menu-link">
+                        <i class="bi bi-graph-up-arrow"></i> My Progress & Badges
+                      </a>
+                    </li>
+                    <li>
+                      <a href="${getLink('root', 'experiments')}" class="de-profile-menu-link">
+                        <i class="bi bi-journal-check"></i> Lab Manual Experiments
+                      </a>
+                    </li>
+                    <li>
+                      <a href="${getLink('basic', 'learn/quiz')}" class="de-profile-menu-link">
+                        <i class="bi bi-patch-question-fill"></i> Self Assessment Quiz
+                      </a>
+                    </li>
+                    <li>
+                      <a href="${getLink('lab', 'hardware')}" class="de-profile-menu-link">
+                        <i class="bi bi-usb-plug-fill"></i> Hardware Device Link
+                      </a>
+                    </li>
+                    <li class="de-profile-divider"></li>
+                    <li>
+                      <a href="javascript:void(0)" id="de-profile-signout-btn" class="de-profile-menu-link de-profile-signout">
+                        <i class="bi bi-box-arrow-right"></i> Sign Out
+                      </a>
+                    </li>
+                  ` : `
+                    <li>
+                      <a href="${getLink('root', 'login')}" class="de-profile-menu-link">
+                        <i class="bi bi-box-arrow-in-right"></i> Sign In
+                      </a>
+                    </li>
+                  `}
                 </ul>
               </div>
             </div>
@@ -433,11 +466,14 @@ export const UIEngine = {
             <i class="bi bi-chevron-down de-caret"></i>
           </button>
           <div class="de-mobile-subnav" id="de-mobile-lab-subnav">
+            <a class="de-mobile-sublink ${activePage.includes('gates') ? 'active' : ''}" href="${getLink('lab', 'gates')}">
+              <i class="bi bi-cpu-fill text-cyan"></i> Gates
+            </a>
             <a class="de-mobile-sublink ${activePage.includes('simulator') ? 'active' : ''}" href="${getLink('lab', 'simulator')}">
-              <i class="bi bi-cpu-fill text-cyan"></i> Simulator
+              <i class="bi bi-sliders text-purple"></i> Simulator
             </a>
             <a class="de-mobile-sublink ${activePage.includes('hardware') ? 'active' : ''}" href="${getLink('lab', 'hardware')}">
-              <i class="bi bi-usb-symbol text-green"></i> Hardware Connection
+              <i class="bi bi-usb-symbol text-green"></i> Hardware
             </a>
           </div>
 
@@ -557,6 +593,98 @@ export const UIEngine = {
         profileBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
       });
     }
+
+    // Sign out button handler
+    const attachSignoutListener = () => {
+      const btn = document.getElementById('de-profile-signout-btn');
+      if (btn) {
+        btn.onclick = async (e) => {
+          e.preventDefault();
+          await StorageEngine.logout();
+          window.location.href = '/login';
+        };
+      }
+    };
+    attachSignoutListener();
+
+    // Verify auth status with backend API and sync profile menu
+    StorageEngine.checkAuthAPI().then(({ authenticated, user }) => {
+      const menuList = document.getElementById('de-profile-menu-items');
+      const profileName = document.querySelector('.de-profile-name');
+      const cardInfo = document.querySelector('.de-profile-card-info');
+      const progressLabel = document.querySelector('.de-profile-progress-bar .de-progress-label .text-info');
+      const progressFill = document.querySelector('.de-profile-progress-bar .de-progress-fill');
+      const avatarStatus = document.querySelector('.de-avatar-status');
+
+      if (authenticated && user) {
+        if (profileName) profileName.textContent = user.name || user.username || 'Student';
+        if (avatarStatus) avatarStatus.title = 'Status: Online';
+        if (cardInfo) {
+          const roleDisplay = user.role || 'DE Student';
+          const rollDisplay = user.rollNo ? ` • Roll #${user.rollNo}` : '';
+          cardInfo.innerHTML = `
+            <span class="de-profile-card-name">${user.name || user.username}</span>
+            <span class="de-profile-card-role">${roleDisplay}${rollDisplay}</span>
+          `;
+        }
+        if (progressLabel && progressFill) {
+          const prog = StorageEngine.getUserProgress();
+          const pct = Math.min(100, Math.max(10, Math.round(((prog?.labsCompleted || 0) * 15) + ((prog?.quizzesTaken || 0) * 10) + 20)));
+          progressLabel.textContent = `${pct}%`;
+          progressFill.style.width = `${pct}%`;
+        }
+        if (menuList) {
+          menuList.innerHTML = `
+            <li>
+              <a href="${getLink('root', 'progress')}" class="de-profile-menu-link">
+                <i class="bi bi-graph-up-arrow"></i> My Progress & Badges
+              </a>
+            </li>
+            <li>
+              <a href="${getLink('root', 'experiments')}" class="de-profile-menu-link">
+                <i class="bi bi-journal-check"></i> Lab Manual Experiments
+              </a>
+            </li>
+            <li>
+              <a href="${getLink('basic', 'learn/quiz')}" class="de-profile-menu-link">
+                <i class="bi bi-patch-question-fill"></i> Self Assessment Quiz
+              </a>
+            </li>
+            <li>
+              <a href="${getLink('lab', 'hardware')}" class="de-profile-menu-link">
+                <i class="bi bi-usb-plug-fill"></i> Hardware Device Link
+              </a>
+            </li>
+            <li class="de-profile-divider"></li>
+            <li>
+              <a href="javascript:void(0)" id="de-profile-signout-btn" class="de-profile-menu-link de-profile-signout">
+                <i class="bi bi-box-arrow-right"></i> Sign Out
+              </a>
+            </li>
+          `;
+          attachSignoutListener();
+        }
+      } else {
+        if (profileName) profileName.textContent = 'Visitor';
+        if (avatarStatus) avatarStatus.title = 'Status: Visitor';
+        if (cardInfo) {
+          cardInfo.innerHTML = `<span class="de-profile-card-role text-info fw-bold">Visitor</span>`;
+        }
+        if (progressLabel && progressFill) {
+          progressLabel.textContent = '0%';
+          progressFill.style.width = '0%';
+        }
+        if (menuList) {
+          menuList.innerHTML = `
+            <li>
+              <a href="${getLink('root', 'login')}" class="de-profile-menu-link">
+                <i class="bi bi-box-arrow-in-right"></i> Sign In
+              </a>
+            </li>
+          `;
+        }
+      }
+    });
 
     // Close on outside click
     document.addEventListener('click', () => {

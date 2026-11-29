@@ -13,7 +13,7 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   
   <link rel="stylesheet" href="/css/style.css">
-  <link rel="stylesheet" href="../css/simulator.css">
+  <link rel="stylesheet" href="/css/simulator.css">
   <link rel="stylesheet" href="/css/responsive.css">
 </head>
 <body>
@@ -23,28 +23,50 @@
   <main class="py-4">
     <div class="mb-4 text-center">
       <h1 class="fw-bold text-white mb-1"><i class="bi bi-grid-3x3 text-purple me-2" style="color:#7c4dff;"></i> Karnaugh Map (K-Map) Solver</h1>
-      <p class="text-secondary lead">Click grid cells to toggle minterms (0 / 1) and view real-time minimal Boolean SOP expressions.</p>
+      <p class="text-secondary lead">Click grid cells to toggle minterms (0 / 1) and view real-time minimal Boolean SOP expressions for 2, 3, and 4 variables.</p>
     </div>
 
     <!-- K-Map Grid Solver Card -->
     <div class="de-glass-card p-4 mb-4 text-center">
-      <div class="d-inline-flex gap-3 mb-4">
-        <button class="btn btn-outline-info rounded-pill active font-mono">2 Variables (A, B)</button>
-        <button class="btn btn-outline-secondary rounded-pill font-mono" disabled>3 Variables (Coming Soon)</button>
-        <button class="btn btn-outline-secondary rounded-pill font-mono" disabled>4 Variables (Coming Soon)</button>
+      <!-- Variable Selector Pills -->
+      <div class="d-flex flex-wrap justify-content-center gap-2 mb-4">
+        <button id="btn-kmap-2var" class="btn btn-outline-info rounded-pill active font-mono" data-vars="2">
+          <i class="bi bi-diagram-2 me-1"></i>2 Variables (A, B)
+        </button>
+        <button id="btn-kmap-3var" class="btn btn-outline-info rounded-pill font-mono" data-vars="3">
+          <i class="bi bi-diagram-3 me-1"></i>3 Variables (A, B, C)
+        </button>
+        <button id="btn-kmap-4var" class="btn btn-outline-info rounded-pill font-mono" data-vars="4">
+          <i class="bi bi-grid-fill me-1"></i>4 Variables (A, B, C, D)
+        </button>
+      </div>
+
+      <!-- Quick Control Buttons -->
+      <div class="d-flex justify-content-center gap-2 mb-3">
+        <button id="btn-kmap-clear" class="btn btn-sm btn-outline-secondary rounded-pill font-mono px-3">
+          <i class="bi bi-arrow-counterclockwise me-1"></i>Clear All (0)
+        </button>
+        <button id="btn-kmap-fill" class="btn btn-sm btn-outline-secondary rounded-pill font-mono px-3">
+          <i class="bi bi-check-all me-1"></i>Set All (1)
+        </button>
       </div>
 
       <!-- K-Map Mount Container -->
-      <div id="kmap-mount" class="my-3"></div>
+      <div id="kmap-mount" class="my-3 d-flex justify-content-center"></div>
 
-      <!-- Output Reduced SOP -->
-      <div class="p-3 rounded bg-dark border border-secondary d-inline-block px-5 my-3">
-        <span class="small text-muted d-block font-mono">Minimal Simplified Expression:</span>
-        <span id="kmap-result-expr" class="fs-3 fw-bold text-success font-mono">Y = 0</span>
+      <!-- Output Results Box -->
+      <div class="d-flex flex-column align-items-center gap-2 my-3">
+        <div class="p-2 px-4 rounded font-mono small text-secondary bg-dark border border-secondary" id="kmap-minterms-display">
+          Canonical Minterms: <span class="text-warning fw-bold font-mono">F = 0</span>
+        </div>
+        <div class="p-3 rounded bg-dark border border-secondary d-inline-block px-4 px-md-5">
+          <span class="small text-muted d-block font-mono">Minimal Simplified Expression:</span>
+          <span id="kmap-result-expr" class="fs-3 fw-bold text-success font-mono">Y = 0</span>
+        </div>
       </div>
 
-      <div class="small text-secondary">
-        <i class="bi bi-info-circle me-1"></i> Tip: Click any minterm cell (m0..m3) to toggle between 0 and 1.
+      <div class="small text-secondary" id="kmap-hint">
+        <i class="bi bi-info-circle me-1"></i> Tip: Click any minterm cell to toggle between 0 and 1.
       </div>
     </div>
   </main>
@@ -54,19 +76,66 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
   <script type="module" src="/js/app.js"></script>
   <script type="module">
-    import { KMapEngine } from '../js/kmap.js';
+    import { KMapEngine } from '/js/kmap.js';
 
     document.addEventListener('DOMContentLoaded', () => {
-      let cells = [0, 0, 0, 0];
+      let currentVars = 2;
+      let cellState = {
+        2: Array(4).fill(0),
+        3: Array(8).fill(0),
+        4: Array(16).fill(0)
+      };
+
+      const exprEl = document.getElementById('kmap-result-expr');
+      const mintermsEl = document.getElementById('kmap-minterms-display');
+      const hintEl = document.getElementById('kmap-hint');
 
       function update() {
-        const solvedExpr = KMapEngine.solve2Var(cells);
-        document.getElementById('kmap-result-expr').innerText = solvedExpr;
-        KMapEngine.renderGridHTML('kmap-mount', 2, cells, (newCells) => {
-          cells = newCells;
+        const cells = cellState[currentVars];
+        const solvedExpr = KMapEngine.solve(cells, currentVars);
+        const mintermNotation = KMapEngine.getMintermNotation(cells);
+
+        if (exprEl) exprEl.innerText = solvedExpr;
+        if (mintermsEl) {
+          mintermsEl.innerHTML = `Canonical Minterms: <span class="text-warning fw-bold font-mono">${mintermNotation}</span>`;
+        }
+        if (hintEl) {
+          hintEl.innerHTML = `<i class="bi bi-info-circle me-1"></i> Tip: Click any minterm cell (m0..m${(1 << currentVars) - 1}) to toggle between 0 and 1.`;
+        }
+
+        KMapEngine.renderGridHTML('kmap-mount', currentVars, cells, (newCells) => {
+          cellState[currentVars] = newCells;
           update();
         });
       }
+
+      // Var switcher buttons
+      [2, 3, 4].forEach(v => {
+        const btn = document.getElementById(`btn-kmap-${v}var`);
+        if (btn) {
+          btn.addEventListener('click', () => {
+            currentVars = v;
+            document.querySelectorAll('[data-vars]').forEach(b => {
+              b.classList.remove('active', 'btn-info', 'text-white');
+              b.classList.add('btn-outline-info');
+            });
+            btn.classList.add('active');
+            update();
+          });
+        }
+      });
+
+      // Clear all
+      document.getElementById('btn-kmap-clear')?.addEventListener('click', () => {
+        cellState[currentVars] = Array(1 << currentVars).fill(0);
+        update();
+      });
+
+      // Fill all
+      document.getElementById('btn-kmap-fill')?.addEventListener('click', () => {
+        cellState[currentVars] = Array(1 << currentVars).fill(1);
+        update();
+      });
 
       update();
     });
