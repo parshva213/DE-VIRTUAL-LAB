@@ -104,6 +104,10 @@ def serve_page_root(page):
         'progress': 'progress.html',
         'login': 'login.html',
         'signup': 'signup.html',
+        'users': 'users.html',
+        'universities': 'universities.html',
+        'qa-management': 'qa-management.html',
+        'complete-profile': 'complete-profile.html',
     }
     cleaned = page.strip('/')
     if cleaned in alias_map:

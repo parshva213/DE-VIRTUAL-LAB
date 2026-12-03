@@ -17,7 +17,26 @@ const PROTECTED_ROUTES = new Set([
   'progress',
   'experiments',
   'lab/hardware',
-  'lab/simulator'
+  'lab/simulator',
+  'users',
+  'universities',
+  'qa-management',
+  'complete-profile'
+]);
+
+const ADMIN_ROUTES = new Set([
+  'universities',
+  'qa-management'
+]);
+
+const USER_MANAGE_ROUTES = new Set([
+  'users'
+]);
+
+const ONBOARDING_EXEMPT_ROUTES = new Set([
+  'login',
+  'signup',
+  'complete-profile'
 ]);
 
 (function enforceAuthGuard() {
@@ -27,18 +46,54 @@ const PROTECTED_ROUTES = new Set([
     .replace(/^\/+|\/+$/g, '')
     .replace(/\.html$/, '');
 
-  if (PROTECTED_ROUTES.has(normalized)) {
-    if (!StorageEngine.isLoggedIn()) {
-      const nextUrl = window.location.pathname + window.location.search;
-      window.location.replace(`/login?next=${encodeURIComponent(nextUrl)}`);
-    } else {
-      StorageEngine.checkAuthAPI().then(({ authenticated }) => {
-        if (!authenticated) {
+  const isProtected = PROTECTED_ROUTES.has(normalized);
+  const isAdminRoute = ADMIN_ROUTES.has(normalized);
+  const isUserManageRoute = USER_MANAGE_ROUTES.has(normalized);
+  const isExemptFromOnboarding = ONBOARDING_EXEMPT_ROUTES.has(normalized);
+
+  if (isProtected && !StorageEngine.isLoggedIn()) {
+    const nextUrl = window.location.pathname + window.location.search;
+    window.location.replace(`/login?next=${encodeURIComponent(nextUrl)}`);
+    return;
+  }
+
+  if (StorageEngine.isLoggedIn()) {
+    const localUser = StorageEngine.getUser();
+    const localRole = String(localUser?.role || '').trim().toLowerCase();
+    if (!isExemptFromOnboarding && localUser && localUser.isUpdate === false) {
+      window.location.replace('/complete-profile');
+      return;
+    }
+    if (isAdminRoute && localRole !== 'admin') {
+      window.location.replace('/');
+      return;
+    }
+    if (isUserManageRoute && !['admin', 'hod', 'instructor'].includes(localRole)) {
+      window.location.replace('/');
+      return;
+    }
+
+    StorageEngine.checkAuthAPI().then(({ authenticated, user }) => {
+      if (!authenticated) {
+        if (isProtected) {
           const nextUrl = window.location.pathname + window.location.search;
           window.location.replace(`/login?next=${encodeURIComponent(nextUrl)}`);
         }
-      });
-    }
+        return;
+      }
+      const verifiedRole = String(user?.role || '').trim().toLowerCase();
+      if (!isExemptFromOnboarding && user && user.isUpdate === false) {
+        window.location.replace('/complete-profile');
+        return;
+      }
+      if (isAdminRoute && verifiedRole !== 'admin') {
+        window.location.replace('/');
+        return;
+      }
+      if (isUserManageRoute && !['admin', 'hod', 'instructor'].includes(verifiedRole)) {
+        window.location.replace('/');
+      }
+    });
   }
 })();
 
@@ -51,11 +106,15 @@ export function detectActivePage(rawPath = window.location.pathname) {
   const path = (rawPath || '/').toLowerCase().replace(/\\/g, '/').replace(/\/+$/, '') || '/';
   const filename = path.split('/').pop().replace(/\.html$/, '');
 
-  // Handle /login and /signup
+  // Handle /login, /signup, and /complete-profile
+  if (path.includes('complete-profile')) return 'complete-profile';
   if (path.includes('login')) return 'login';
   if (path.includes('signup')) return 'signup';
 
   // Exact / specific module checks (checked BEFORE folder names like 'learn')
+  if (path.includes('qa-management')) return 'qa-management';
+  if (path.includes('universities')) return 'universities';
+  if (path.includes('users')) return 'users';
   if (path.includes('gates')) return 'gates';
   if (path.includes('simulator')) return 'simulator';
   if (path.includes('hardware')) return 'hardware';
@@ -96,7 +155,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // 4. Log startup
-  console.log(`[DE Virtual Lab] Bootstrapped page: ${activePage} | Theme: ${savedMode} → ${ThemeEngine.resolveMode(savedMode)}`);
+  // console.log(`[DE Virtual Lab] Bootstrapped page: ${activePage} | Theme: ${savedMode} → ${ThemeEngine.resolveMode(savedMode)}`);
 });
 
 

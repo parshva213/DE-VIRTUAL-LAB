@@ -15,7 +15,7 @@ export const TruthTableEngine = {
     const gName = GateLogic.normalizeGateName(gateName);
     const isSingleInput = gName === 'NOT' || numInputs === 1;
     const count = isSingleInput ? 2 : (numInputs === 3 ? 8 : (numInputs === 4 ? 16 : 4));
-    console.log(`Generating truth table for ${gName} with ${numInputs} inputs (${count} rows)`);
+    // console.log(`Generating truth table for ${gName} with ${numInputs} inputs (${count} rows)`);
     for (let i = 0; i < count; i++) {
       let a, b, c, d, out;
 
@@ -34,7 +34,7 @@ export const TruthTableEngine = {
         a = (i >> 2) & 1;
         b = (i >> 1) & 1;
         c = i & 1;
-        console.log(`Row ${i}: A=${a}, B=${b}, C=${c}`);
+        // console.log(`Row ${i}: A=${a}, B=${b}, C=${c}`);
         out = GateLogic.evaluate(gName, { A: a, B: b, C: c }, numInputs);
         const isActive = Number(currentInputs.A) === a && Number(currentInputs.B) === b && Number(currentInputs.C) === c;
         rows.push({ A: a, B: b, C: c, OUT: out, isActive });

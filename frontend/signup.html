@@ -79,14 +79,14 @@
         </div>
 
         <!-- Role -->
-        <div class="mb-4">
+        <!-- <div class="mb-4">
           <label for="role" class="form-label small font-mono">Primary Role</label>
           <select class="form-select de-select" id="role" name="role">
             <option value="student" selected>Student / Learner</option>
             <option value="instructor">Instructor / Faculty</option>
             <option value="tester">Researcher / Tester</option>
           </select>
-        </div>
+        </div> -->
 
         <!-- Submit Button -->
         <button type="submit" id="btn-submit-signup" class="btn btn-de-primary w-100 py-2 font-mono fw-bold">
@@ -140,7 +140,7 @@
         const email = document.getElementById('email').value.trim();
         const password = document.getElementById('password').value;
         const confirmPassword = document.getElementById('confirmPassword').value;
-        const role = document.getElementById('role').value;
+        const role = 'tester';
 
         if (password !== confirmPassword) {
           showAlert('danger', 'Passwords do not match. Please verify.');

@@ -124,8 +124,11 @@
           if (res.ok && data.status === 'ok') {
             showAlert('success', 'Sign in successful! Redirecting...');
             StorageEngine.login({ ...data.user, token: data.token });
+            const targetUrl = (data.user && data.user.isUpdate === false)
+              ? (safeNext !== '/' ? `/complete-profile?next=${encodeURIComponent(safeNext)}` : '/complete-profile')
+              : safeNext;
             setTimeout(() => {
-              window.location.replace(safeNext);
+              window.location.replace(targetUrl);
             }, 600);
           } else {
             showAlert('danger', data.message || 'Invalid username or password.');

@@ -50,6 +50,47 @@ export const UIEngine = {
   },
 
   /**
+   * Resolve navigation links across HTTP and file:// protocols
+   */
+  getLink(section, page) {
+    const isFile = window.location.protocol === 'file:';
+    const currentPath = window.location.pathname.replace(/\\/g, '/');
+
+    if (!section || section === 'home') {
+      if (!isFile) return '/';
+      if (currentPath.includes('/basic/learn/') || currentPath.includes('/basic/minimization/')) return '../../index.html';
+      if (currentPath.includes('/lab/') || currentPath.includes('/combinational/') || currentPath.includes('/sequential/')) return '../index.html';
+      return 'index.html';
+    }
+
+    if (section === 'basic') {
+      if (!isFile) return `/basic/${page}`;
+      if (currentPath.includes('/basic/learn/')) {
+        return page.startsWith('learn/') ? `${page.split('/')[1]}.html` : `../${page}.html`;
+      }
+      if (currentPath.includes('/basic/minimization/')) {
+        return page.startsWith('minimization/') ? `${page.split('/')[1]}.html` : `../${page}.html`;
+      }
+    }
+
+    if (section === 'lab') {
+      if (!isFile) return `/lab/${page}`;
+      if (currentPath.includes('/lab/')) return `${page}.html`;
+      if (currentPath.includes('/basic/learn/') || currentPath.includes('/basic/minimization/')) return `../../lab/${page}.html`;
+      return `lab/${page}.html`;
+    }
+
+    if (section === 'root') {
+      if (!isFile) return `/${page}`;
+      if (currentPath.includes('/basic/learn/') || currentPath.includes('/basic/minimization/')) return `../../${page}.html`;
+      if (currentPath.includes('/lab/')) return `../${page}.html`;
+      return `${page}.html`;
+    }
+
+    return !isFile ? `/${section}/${page}` : `${section}/${page}.html`;
+  },
+
+  /**
    * Render dynamic Top Navigation Bar with groups:
    * 1. Brand logo & name (redirects to home)
    * 2. Basic (Learn: Hub, Quiz | Minimization: Boolean Function, K-map, Truth Table)
@@ -77,47 +118,18 @@ export const UIEngine = {
       }
     }
 
-    const getLink = (section, page) => {
-      if (!section || section === 'home') {
-        if (!isFile) return '/';
-        if (currentPath.includes('/basic/learn/') || currentPath.includes('/basic/minimization/')) return '../../index.html';
-        if (currentPath.includes('/lab/') || currentPath.includes('/combinational/') || currentPath.includes('/sequential/')) return '../index.html';
-        return 'index.html';
-      }
-
-      if (section === 'basic') {
-        if (!isFile) return `/basic/${page}`;
-        if (currentPath.includes('/basic/learn/')) {
-          return page.startsWith('learn/') ? `${page.split('/')[1]}.html` : `../${page}.html`;
-        }
-        if (currentPath.includes('/basic/minimization/')) {
-          return page.startsWith('minimization/') ? `${page.split('/')[1]}.html` : `../${page}.html`;
-        }
-      }
-
-      if (section === 'lab') {
-        if (!isFile) return `/lab/${page}`;
-        if (currentPath.includes('/lab/')) return `${page}.html`;
-        if (currentPath.includes('/basic/learn/') || currentPath.includes('/basic/minimization/')) return `../../lab/${page}.html`;
-        return `lab/${page}.html`;
-      }
-
-      if (section === 'root') {
-        if (!isFile) return `/${page}`;
-        if (currentPath.includes('/basic/learn/') || currentPath.includes('/basic/minimization/')) return `../../${page}.html`;
-        if (currentPath.includes('/lab/')) return `../${page}.html`;
-        return `${page}.html`;
-      }
-
-      return !isFile ? `/${section}/${page}` : `${section}/${page}.html`;
-    };
+    const getLink = (section, page) => this.getLink(section, page);
 
     const isBasicActive = ['hub', 'quiz', 'boolean', 'kmap', 'truth-table', 'learn'].includes(activePage);
     const isLabActive = ['gates', 'simulator', 'hardware'].includes(activePage);
+    const isManageActive = ['users', 'universities', 'qa-management'].includes(activePage);
 
     // User authentication state for profile header
     const currentUser = StorageEngine.getUser();
     const isLoggedIn = Boolean(currentUser);
+    const normalizedRole = isLoggedIn ? String(currentUser.role || '').trim().toLowerCase() : '';
+    const isAdmin = normalizedRole === 'admin';
+    const canManageUsers = ['admin', 'hod', 'instructor'].includes(normalizedRole);
     const userRole = isLoggedIn ? (currentUser.role || 'DE Student') : 'Visitor';
     const userName = isLoggedIn ? (currentUser.name || currentUser.username || 'Student') : 'Visitor';
     const userRollNo = (isLoggedIn && currentUser.rollNo) ? `Roll #${currentUser.rollNo}` : '';
@@ -269,6 +281,40 @@ export const UIEngine = {
                   <div class="de-dropdown-content">
                     <span class="de-dropdown-title">Hardware</span>
                     <span class="de-dropdown-desc">Microcontroller serial console, pin monitors & hardware interface</span>
+                  </div>
+                </a>
+              </div>
+            </li>
+
+            <!-- ── 6th: Manage (Admin / HOD / Instructor) ── -->
+            <li class="de-nav-item de-has-dropdown ${canManageUsers ? '' : 'd-none'}" id="nav-item-manage">
+              <a class="de-nav-link ${isManageActive ? 'active' : ''}" href="javascript:void(0)" id="nav-trigger-manage" role="button" aria-expanded="false">
+                <i class="bi bi-shield-lock-fill"></i> Manage <i class="bi bi-chevron-down de-caret"></i>
+              </a>
+              <div class="de-dropdown-menu" id="dropdown-manage">
+                <div class="de-dropdown-header">Management</div>
+
+                <a class="de-dropdown-item ${activePage === 'users' ? 'active' : ''}" id="nav-manage-users" href="${getLink('root', 'users')}">
+                  <div class="de-dropdown-icon de-icon-cyan"><i class="bi bi-people-fill"></i></div>
+                  <div class="de-dropdown-content">
+                    <span class="de-dropdown-title">Users</span>
+                    <span class="de-dropdown-desc">Manage user accounts within your role scope</span>
+                  </div>
+                </a>
+
+                <a class="de-dropdown-item ${activePage === 'universities' ? 'active' : ''} ${isAdmin ? '' : 'd-none'}" id="nav-manage-universities" href="${getLink('root', 'universities')}">
+                  <div class="de-dropdown-icon de-icon-purple"><i class="bi bi-building-fill"></i></div>
+                  <div class="de-dropdown-content">
+                    <span class="de-dropdown-title">Universities</span>
+                    <span class="de-dropdown-desc">Create universities and toggle university active status</span>
+                  </div>
+                </a>
+
+                <a class="de-dropdown-item ${activePage === 'qa-management' ? 'active' : ''} ${isAdmin ? '' : 'd-none'}" id="nav-manage-qa" href="${getLink('root', 'qa-management')}">
+                  <div class="de-dropdown-icon de-icon-amber"><i class="bi bi-chat-square-text-fill"></i></div>
+                  <div class="de-dropdown-content">
+                    <span class="de-dropdown-title">QA Management</span>
+                    <span class="de-dropdown-desc">Manage forum questions, replies, and moderation reports</span>
                   </div>
                 </a>
               </div>
@@ -480,6 +526,27 @@ export const UIEngine = {
           <a class="de-mobile-link ${activePage === 'progress' ? 'active' : ''}" href="${getLink('root', 'progress')}">
             <i class="bi bi-graph-up-arrow text-info"></i> My Progress & Badges
           </a>
+
+          <!-- Manage Accordion (Admin / HOD / Instructor) -->
+          <div id="de-mobile-manage-section" class="${canManageUsers ? '' : 'd-none'}">
+            <button type="button" class="de-mobile-accordion-toggle" id="de-mobile-manage-toggle">
+              <span class="d-flex align-items-center gap-2">
+                <i class="bi bi-shield-lock-fill text-info"></i> Manage
+              </span>
+              <i class="bi bi-chevron-down de-caret"></i>
+            </button>
+            <div class="de-mobile-subnav" id="de-mobile-manage-subnav">
+              <a class="de-mobile-sublink ${activePage === 'users' ? 'active' : ''}" id="de-mobile-manage-users" href="${getLink('root', 'users')}">
+                <i class="bi bi-people-fill text-cyan"></i> Users
+              </a>
+              <a class="de-mobile-sublink ${activePage === 'universities' ? 'active' : ''} ${isAdmin ? '' : 'd-none'}" id="de-mobile-manage-universities" href="${getLink('root', 'universities')}">
+                <i class="bi bi-building-fill text-purple"></i> Universities
+              </a>
+              <a class="de-mobile-sublink ${activePage === 'qa-management' ? 'active' : ''} ${isAdmin ? '' : 'd-none'}" id="de-mobile-manage-qa" href="${getLink('root', 'qa-management')}">
+                <i class="bi bi-chat-square-text-fill text-warning"></i> QA Management
+              </a>
+            </div>
+          </div>
         </nav>
 
         <div class="de-mobile-footer">
@@ -527,12 +594,13 @@ export const UIEngine = {
       }, { passive: true });
     }
 
-    // 2. Dropdowns setup (Basic, Combinational, Sequential, Lab)
+    // 2. Dropdowns setup (Basic, Combinational, Sequential, Lab, Manage)
     const dropdownConfigs = [
       { item: 'nav-item-basic', trigger: 'nav-trigger-basic' },
       { item: 'nav-item-combinational', trigger: 'nav-trigger-combinational' },
       { item: 'nav-item-sequential', trigger: 'nav-trigger-sequential' },
-      { item: 'nav-item-lab', trigger: 'nav-trigger-lab' }
+      { item: 'nav-item-lab', trigger: 'nav-trigger-lab' },
+      { item: 'nav-item-manage', trigger: 'nav-trigger-manage' }
     ];
 
     const themeWrapper = document.getElementById('de-theme-wrapper');
@@ -594,6 +662,8 @@ export const UIEngine = {
       });
     }
 
+    const getLink = (section, page) => this.getLink(section, page);
+
     // Sign out button handler
     const attachSignoutListener = () => {
       const btn = document.getElementById('de-profile-signout-btn');
@@ -601,14 +671,28 @@ export const UIEngine = {
         btn.onclick = async (e) => {
           e.preventDefault();
           await StorageEngine.logout();
-          window.location.href = '/login';
+          window.location.href = getLink('root', 'login');
         };
       }
     };
     attachSignoutListener();
 
-    // Verify auth status with backend API and sync profile menu
+    // Verify auth status with backend API and sync profile menu & Manage section
     StorageEngine.checkAuthAPI().then(({ authenticated, user }) => {
+      const roleNow = (authenticated && user) ? String(user.role || '').trim().toLowerCase() : '';
+      const isAdminNow = roleNow === 'admin';
+      const canManageNow = ['admin', 'hod', 'instructor'].includes(roleNow);
+
+      const manageNavItem = document.getElementById('nav-item-manage');
+      const mobileManageSection = document.getElementById('de-mobile-manage-section');
+      if (manageNavItem) manageNavItem.classList.toggle('d-none', !canManageNow);
+      if (mobileManageSection) mobileManageSection.classList.toggle('d-none', !canManageNow);
+
+      document.getElementById('nav-manage-universities')?.classList.toggle('d-none', !isAdminNow);
+      document.getElementById('nav-manage-qa')?.classList.toggle('d-none', !isAdminNow);
+      document.getElementById('de-mobile-manage-universities')?.classList.toggle('d-none', !isAdminNow);
+      document.getElementById('de-mobile-manage-qa')?.classList.toggle('d-none', !isAdminNow);
+
       const menuList = document.getElementById('de-profile-menu-items');
       const profileName = document.querySelector('.de-profile-name');
       const cardInfo = document.querySelector('.de-profile-card-info');
@@ -743,7 +827,8 @@ export const UIEngine = {
       { toggle: 'de-mobile-basic-toggle', subnav: 'de-mobile-basic-subnav' },
       { toggle: 'de-mobile-comb-toggle', subnav: 'de-mobile-comb-subnav' },
       { toggle: 'de-mobile-seq-toggle', subnav: 'de-mobile-seq-subnav' },
-      { toggle: 'de-mobile-lab-toggle', subnav: 'de-mobile-lab-subnav' }
+      { toggle: 'de-mobile-lab-toggle', subnav: 'de-mobile-lab-subnav' },
+      { toggle: 'de-mobile-manage-toggle', subnav: 'de-mobile-manage-subnav' }
     ];
 
     accordionPairs.forEach(pair => {

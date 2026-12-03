@@ -1,6 +1,31 @@
 -- DE Virtual Lab - PostgreSQL 18 Schema
 -- Database: digital_electronics
 
+-- ============================================================================
+-- DROP TABLES (reverse dependency order)
+-- ============================================================================
+DROP TABLE IF EXISTS learning_activity CASCADE;
+DROP TABLE IF EXISTS qa_reports CASCADE;
+DROP TABLE IF EXISTS qa_replies CASCADE;
+DROP TABLE IF EXISTS qa_questions CASCADE;
+DROP TABLE IF EXISTS quiz_attempts CASCADE;
+DROP TABLE IF EXISTS saved_circuits CASCADE;
+DROP TABLE IF EXISTS experiment_progress CASCADE;
+DROP TABLE IF EXISTS experiments CASCADE;
+DROP TABLE IF EXISTS users CASCADE;
+DROP TABLE IF EXISTS university CASCADE;
+
+-- ============================================================================
+-- CREATE TABLES
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS university (
+    id              SERIAL PRIMARY KEY,
+    name            VARCHAR(200) NOT NULL UNIQUE,
+    is_active       BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS users (
     id              SERIAL PRIMARY KEY,
     username        VARCHAR(50) NOT NULL UNIQUE,
@@ -9,10 +34,17 @@ CREATE TABLE IF NOT EXISTS users (
     full_name       VARCHAR(120),
     avatar_url      TEXT NOT NULL DEFAULT '/assets/icons/profile_avatar.png',
     role            VARCHAR(20) NOT NULL DEFAULT 'student'
-                    CHECK (role IN ('student', 'instructor', 'tester', 'admin')),
-    is_active       BOOLEAN NOT NULL DEFAULT TRUE,
+                    CHECK (role IN ('student', 'instructor', 'hod', 'tester', 'admin')),
+    is_active       VARCHAR(30) NOT NULL DEFAULT 'active'
+                    CHECK (is_active IN ('active', 'inactive', 'university_inactive', 'university_access_revork')),
+    university_id   INTEGER DEFAULT NULL REFERENCES university(id) ON DELETE SET NULL,
+    "isUpdate"      BOOLEAN NOT NULL DEFAULT FALSE,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CHECK (
+        (role IN ('admin', 'tester') AND university_id IS NULL)
+        OR (role IN ('student', 'instructor', 'hod'))
+    )
 );
 
 CREATE TABLE IF NOT EXISTS experiments (
@@ -103,6 +135,7 @@ CREATE TABLE IF NOT EXISTS learning_activity (
 );
 
 -- Indexes for common queries
+CREATE INDEX IF NOT EXISTS idx_users_university ON users(university_id);
 CREATE INDEX IF NOT EXISTS idx_experiment_progress_user ON experiment_progress(user_id);
 CREATE INDEX IF NOT EXISTS idx_saved_circuits_user ON saved_circuits(user_id);
 CREATE INDEX IF NOT EXISTS idx_quiz_attempts_user ON quiz_attempts(user_id);

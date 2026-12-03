@@ -59,6 +59,9 @@ export const StorageEngine = {
       name: (userData.name || userData.full_name || userData.username || 'Student').trim(),
       rollNo: (userData.rollNo || userData.roll_no || '').trim(),
       role: userData.role || 'student',
+      university_id: userData.university_id ?? null,
+      is_active: userData.is_active || 'active',
+      isUpdate: userData.isUpdate !== undefined ? Boolean(userData.isUpdate) : true,
       avatarUrl: userData.avatar_url || userData.avatarUrl || '/assets/icons/profile_avatar.png',
       token
     };

@@ -122,11 +122,13 @@ body > main {
 #nav-item-combinational:hover > .de-dropdown-menu,
 #nav-item-sequential:hover > .de-dropdown-menu,
 #nav-item-lab:hover > .de-dropdown-menu,
+#nav-item-manage:hover > .de-dropdown-menu,
 /* Keep menu open while cursor is inside the menu itself */
 #nav-item-basic > .de-dropdown-menu:hover,
 #nav-item-combinational > .de-dropdown-menu:hover,
 #nav-item-sequential > .de-dropdown-menu:hover,
-#nav-item-lab > .de-dropdown-menu:hover
+#nav-item-lab > .de-dropdown-menu:hover,
+#nav-item-manage > .de-dropdown-menu:hover
 {
   opacity: 1;
   visibility: visible;

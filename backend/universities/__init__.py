@@ -1,0 +1,1 @@
+# Universities management module

@@ -94,6 +94,33 @@ export const CedarSimulator = {
   },
 
   /**
+   * Position (canvas coordinates) of a placed component while it is being dragged.
+   * = start position + (pointer movement + canvas auto-scroll) / zoom,
+   *   snapped to the 10px grid and kept inside the 3200 x 2400 canvas.
+   */
+  getDraggedCompPosition(comp, $el, e) {
+    const zoom = this.state.zoom;
+    const start = this._dragPointerStart;
+    const $wrap = $('.circuit-canvas-wrap');
+
+    let left = this._dragOrigin.x + ((e.pageX - start.x) + ($wrap.scrollLeft() - start.scrollLeft)) / zoom;
+    let top = this._dragOrigin.y + ((e.pageY - start.y) + ($wrap.scrollTop() - start.scrollTop)) / zoom;
+
+    if (this.state.snapGrid) {
+      left = Math.round(left / 10) * 10;
+      top = Math.round(top / 10) * 10;
+    }
+
+    // offsetWidth/offsetHeight = size before the zoom transform (canvas units)
+    const width = $el[0].offsetWidth || comp.width || 90;
+    const height = $el[0].offsetHeight || comp.height || 60;
+    left = Math.max(0, Math.min(left, 3200 - width));
+    top = Math.max(0, Math.min(top, 2400 - height));
+
+    return { left, top };
+  },
+
+  /**
    * Enable resizable sidebar width so user can expand it as wide as desired
    */
   initResizableSidebar() {
@@ -247,15 +274,158 @@ export const CedarSimulator = {
   },
 
   /**
-   * Make palette items jQuery UI Draggable
+   * Palette → Canvas drag & drop (Pointer Events instead of jQuery UI helper:'clone').
+   *
+   * Why: the old jQuery UI clone helper was appended inside the sidebar, which has
+   * overflow:hidden, so the dragged item disappeared as soon as it left the sidebar.
+   * The drop also placed the gate's top-left corner at the cursor tip, not where the item was.
+   *
+   * How it works now (same logic as a simple "drag into box" demo):
+   * 1. pointerdown on a palette card -> remember WHERE on the gate it was grabbed (as a ratio).
+   * 2. pointermove (after a 4px threshold) -> a "ghost" that is the REAL gate (same SVG, same size
+   *    as on the canvas at the current zoom) is attached to <body> with position:fixed and follows
+   *    the cursor, keeping the grab point under the cursor. It can never be clipped.
+   * 3. pointerup over the canvas -> the gate is added exactly where the ghost was
+   *    (converted to canvas coordinates: (screen - canvasRect) / zoom).
+   *    Released outside the canvas or Esc pressed -> nothing is added.
+   *
+   * The listener is delegated on document and bound once, so it works for every palette re-render.
    */
   initDraggablePalette() {
-    $('.cedar-palette-gate-card').draggable({
-      helper: 'clone',
-      cursor: 'move',
-      zIndex: 9999,
-      revert: 'invalid',
-      opacity: 0.85
+    if (this._paletteDragBound) return;
+    this._paletteDragBound = true;
+
+    const DRAG_THRESHOLD = 4;  // px the pointer must move before a drag starts (so a click is not a drag)
+    let pending = null;        // pointer is down on a card, drag not started yet
+    let drag = null;           // drag in progress: { ghost, type, inputs, offsetX, offsetY }
+
+    const getWrap = () => document.querySelector('.circuit-canvas-wrap');
+
+    // Is the cursor over the VISIBLE canvas area?
+    const isOverCanvas = (x, y) => {
+      const wrap = getWrap();
+      if (!wrap) return false;
+      const r = wrap.getBoundingClientRect();
+      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    };
+
+    const setCanvasHighlight = (on) => {
+      const wrap = getWrap();
+      if (!wrap) return;
+      wrap.style.outline = on ? '2px dashed #0ea5e9' : '';
+      wrap.style.outlineOffset = on ? '-2px' : '';
+    };
+
+    // Create the ghost: the real gate, drawn exactly as it will look on the canvas
+    const startDrag = () => {
+      const zoom = this.state.zoom;
+      const layout = CedarGates.getLayout(pending.inputs);
+
+      const ghost = document.createElement('div');
+      ghost.className = 'circuit-placed-comp cedar-drag-ghost';
+      ghost.innerHTML = `<div class="comp-svg-wrap">${CedarGates.generateSVG(pending.type, pending.inputs, { value: 0 })}</div>`;
+      Object.assign(ghost.style, {
+        position: 'fixed',
+        left: '0px',
+        top: '0px',
+        width: `${layout.width}px`,
+        height: `${layout.height}px`,
+        transform: `scale(${zoom})`,   // same scale as the canvas
+        transformOrigin: '0 0',
+        zIndex: '10000',
+        pointerEvents: 'none',         // never blocks the elements under the cursor
+        borderColor: '#0ea5e9',
+        borderStyle: 'dashed',
+        background: 'rgba(11, 17, 32, 0.85)',
+        boxShadow: '0 8px 20px rgba(0, 0, 0, 0.35)',
+        opacity: '0.6',
+        transition: 'none'
+      });
+      document.body.appendChild(ghost);
+
+      drag = {
+        ghost,
+        type: pending.type,
+        inputs: pending.inputs,
+        // grab point inside the ghost (visual pixels)
+        offsetX: pending.grabRatioX * layout.width * zoom,
+        offsetY: pending.grabRatioY * layout.height * zoom
+      };
+      document.body.style.cursor = 'grabbing';
+    };
+
+    const endDrag = () => {
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('pointercancel', onUp);
+      document.removeEventListener('keydown', onKey, true);
+      setCanvasHighlight(false);
+      document.body.style.cursor = '';
+      if (drag) drag.ghost.remove();
+      pending = null;
+      drag = null;
+    };
+
+    const onMove = (e) => {
+      if (!pending) return;
+      if (!drag) {
+        const moved = Math.hypot(e.clientX - pending.startX, e.clientY - pending.startY);
+        if (moved < DRAG_THRESHOLD) return;
+        startDrag();
+      }
+
+      // Ghost follows the cursor, keeping the same grab point under it
+      drag.ghost.style.left = `${e.clientX - drag.offsetX}px`;
+      drag.ghost.style.top = `${e.clientY - drag.offsetY}px`;
+
+      const over = isOverCanvas(e.clientX, e.clientY);
+      drag.ghost.style.opacity = over ? '0.95' : '0.6';
+      setCanvasHighlight(over);
+    };
+
+    const onUp = (e) => {
+      if (drag && e.type === 'pointerup' && isOverCanvas(e.clientX, e.clientY)) {
+        // Top-left of the ghost on screen -> canvas coordinates
+        const wsRect = document.getElementById('circuit-canvas-workspace').getBoundingClientRect();
+        const zoom = this.state.zoom;
+        const x = (e.clientX - drag.offsetX - wsRect.left) / zoom;
+        const y = (e.clientY - drag.offsetY - wsRect.top) / zoom;
+        this.addComponent(drag.type, drag.inputs, x, y);
+      }
+      endDrag();
+    };
+
+    // Esc cancels the drag (captured so the canvas Esc shortcut does not also fire)
+    const onKey = (e) => {
+      if (e.key === 'Escape' && drag) {
+        e.stopPropagation();
+        endDrag();
+      }
+    };
+
+    document.addEventListener('pointerdown', (e) => {
+      const card = e.target.closest('.cedar-palette-gate-card');
+      if (!card || e.button !== 0) return;
+      e.preventDefault(); // no text selection / native image drag
+
+      // Grab point as a ratio of the gate drawing inside the card (0..1)
+      const target = card.querySelector('svg') || card;
+      const r = target.getBoundingClientRect();
+      const clamp01 = (v) => Math.min(1, Math.max(0, v));
+
+      pending = {
+        type: card.dataset.type || 'AND',
+        inputs: parseInt(card.dataset.inputs, 10) || 2,
+        startX: e.clientX,
+        startY: e.clientY,
+        grabRatioX: r.width ? clamp01((e.clientX - r.left) / r.width) : 0.5,
+        grabRatioY: r.height ? clamp01((e.clientY - r.top) / r.height) : 0.5
+      };
+
+      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointerup', onUp);
+      document.addEventListener('pointercancel', onUp);
+      document.addEventListener('keydown', onKey, true);
     });
   },
 
@@ -265,18 +435,8 @@ export const CedarSimulator = {
   bindCanvasEvents() {
     const $canvas = $('#circuit-canvas-workspace');
 
-    // jQuery UI Droppable
-    $canvas.droppable({
-      accept: '.cedar-palette-gate-card',
-      drop: (event, ui) => {
-        const point = this.getCanvasPoint(event.pageX, event.pageY);
-
-        const gateType = ui.helper.data('type') || 'AND';
-        const inputCount = parseInt(ui.helper.data('inputs'), 10) || 2;
-
-        this.addComponent(gateType, inputCount, point.x, point.y);
-      }
-    });
+    // (Palette drops are handled in initDraggablePalette() with Pointer Events,
+    //  so the old jQuery UI droppable is no longer needed here.)
 
     // Selection box marquee state
     let isMarquee = false;
@@ -491,10 +651,12 @@ export const CedarSimulator = {
 
     $canvas.append($el);
 
-    // jQuery UI Draggable on placed component (supports multi-selection dragging)
+    // jQuery UI Draggable on placed component (supports multi-selection dragging).
+    // NOTE: jQuery UI's own "containment" and "grid" options give wrong positions when the
+    // canvas is CSS-scaled (zoom != 100%): the gate runs ahead of / behind the cursor.
+    // So the position is calculated here: pointer movement / zoom (+ canvas auto-scroll),
+    // then snapped to the 10px grid and kept inside the canvas, and written to ui.position.
     $el.draggable({
-      containment: '#circuit-canvas-workspace',
-      grid: this.state.snapGrid ? [10, 10] : false,
       start: (e, ui) => {
         if (!e.shiftKey && !this.state.selectedComponentIds.has(comp.id)) {
           this.selectComponent(comp.id, false);
@@ -511,9 +673,21 @@ export const CedarSimulator = {
         });
         const origin = this.getElementCanvasPosition($el);
         this._dragOrigin = { x: origin.left, y: origin.top };
+
+        const $wrap = $('.circuit-canvas-wrap');
+        this._dragPointerStart = {
+          x: e.pageX,
+          y: e.pageY,
+          scrollLeft: $wrap.scrollLeft(),
+          scrollTop: $wrap.scrollTop()
+        };
       },
       drag: (e, ui) => {
-        const position = this.getElementCanvasPosition($el);
+        const position = this.getDraggedCompPosition(comp, $el, e);
+        ui.position.left = position.left;   // jQuery UI applies this value
+        ui.position.top = position.top;
+        $el.css({ left: position.left + 'px', top: position.top + 'px' }); // apply now so wires do not lag
+
         const dx = position.left - this._dragOrigin.x;
         const dy = position.top - this._dragOrigin.y;
         comp.x = position.left;

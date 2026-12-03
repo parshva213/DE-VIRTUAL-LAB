@@ -7,6 +7,9 @@ from backend.auth.routes import auth_bp
 from backend.simulator.routes import simulator_bp
 from backend.progress.routes import progress_bp
 from backend.hardware.routes import hardware_bp
+from backend.users.routes import users_bp
+from backend.qa.routes import qa_bp
+from backend.universities.routes import universities_bp
 
 
 def create_app():
@@ -32,6 +35,15 @@ def create_app():
 
     # 4. Hardware: /api/hardware (trainer kit boards, TTL ICs, status & controls)
     app.register_blueprint(hardware_bp)
+
+    # 5. Users Management (Admin-only, users table only): /api/users
+    app.register_blueprint(users_bp)
+
+    # 6. QA Management (Admin-only): /api/qa-management
+    app.register_blueprint(qa_bp)
+
+    # 7. Universities Management: /api/universities
+    app.register_blueprint(universities_bp)
 
     # Health Checks
     @app.route('/api/health')

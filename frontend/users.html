@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Users — DE Virtual Lab</title>
+  <meta name="description" content="Users Management for Digital Electronics Virtual Lab — role-scoped user table, status controls, and account provisioning.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/responsive.css">
+
+  <style>
+    .de-admin-table {
+      --bs-table-bg: transparent;
+      --bs-table-color: var(--text-primary);
+      --bs-table-border-color: var(--glass-border);
+      --bs-table-hover-bg: rgba(0, 229, 255, 0.06);
+      --bs-table-hover-color: var(--text-primary);
+      margin-bottom: 0;
+    }
+
+    .de-admin-table thead th {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent-cyan) !important;
+      border-bottom: 1px solid var(--glass-border);
+      white-space: nowrap;
+      padding: 0.85rem 0.75rem;
+    }
+
+    .de-admin-table tbody td {
+      vertical-align: middle;
+      padding: 0.75rem;
+      border-color: var(--glass-border);
+      font-size: 0.86rem;
+    }
+
+    .de-user-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1px solid var(--glass-border-hover);
+      flex-shrink: 0;
+    }
+
+    .de-modal-content {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--glass-shadow);
+    }
+
+    .de-modal-header,
+    .de-modal-footer {
+      border-color: var(--glass-border);
+    }
+
+    .de-preview-box {
+      background: rgba(0, 229, 255, 0.06);
+      border: 1px dashed rgba(0, 229, 255, 0.35);
+      border-radius: var(--radius-sm);
+      padding: 0.75rem 0.9rem;
+      font-size: 0.8rem;
+    }
+
+    .de-status-select {
+      min-width: 195px;
+      font-size: 0.78rem;
+      padding: 0.3rem 0.6rem;
+    }
+
+    [data-theme="dark"] .btn-close-themed {
+      filter: invert(1) grayscale(100%) brightness(200%);
+    }
+  </style>
+</head>
+<body>
+
+  <div id="navbar-mount"></div>
+
+  <main class="container py-4 px-3 px-md-4">
+    <!-- Top Header with Add Button on Right Top Side -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+      <div>
+        <div class="d-inline-flex align-items-center gap-2 mb-1">
+          <span class="badge de-badge-cyan font-mono">
+            <i class="bi bi-table me-1"></i> Table: users (only)
+          </span>
+          <span class="badge de-badge-purple font-mono" id="scope-badge">Loading scope...</span>
+        </div>
+        <h1 class="fw-bold text-white mb-1">
+          <i class="bi bi-people-fill text-cyan me-2"></i> Users Management
+        </h1>
+        <p class="text-secondary mb-0" id="users-subtitle">
+          View and manage user accounts within your authorized role and university scope.
+        </p>
+      </div>
+
+      <div class="ms-auto">
+        <button type="button" id="btn-open-add-user" class="btn btn-de-primary font-mono" data-bs-toggle="modal" data-bs-target="#addUserModal">
+          <i class="bi bi-person-plus-fill me-1"></i> Add User
+        </button>
+      </div>
+    </div>
+
+    <!-- Search & Filter Bar -->
+    <div class="de-glass-card p-3 mb-4">
+      <div class="row g-2 align-items-center">
+        <div class="col-md-5">
+          <div class="input-group">
+            <span class="input-group-text bg-transparent border-secondary text-secondary">
+              <i class="bi bi-search"></i>
+            </span>
+            <input type="text" id="users-search" class="form-control de-input" placeholder="Search by username, full name, or email...">
+          </div>
+        </div>
+        <div class="col-md-2">
+          <select id="users-role-filter" class="form-select de-select">
+            <option value="all">All Roles</option>
+            <option value="admin">admin</option>
+            <option value="tester">tester</option>
+            <option value="hod">hod</option>
+            <option value="instructor">instructor</option>
+            <option value="student">student</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <select id="users-status-filter" class="form-select de-select">
+            <option value="all">All Statuses</option>
+            <option value="active">active</option>
+            <option value="inactive">inactive</option>
+            <option value="university_inactive">university_inactive</option>
+            <option value="university_access_revork">university_access_revork</option>
+          </select>
+        </div>
+        <div class="col-md-2 d-flex justify-content-md-end align-items-center gap-2">
+          <span class="badge de-badge-cyan font-mono" id="users-count-badge">0 users</span>
+          <button type="button" id="btn-refresh-users" class="btn btn-de-secondary btn-sm py-2 px-3" title="Refresh users">
+            <i class="bi bi-arrow-clockwise"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Users Table Card -->
+    <div class="de-glass-card p-3 p-md-4">
+      <div id="users-status-alert" class="alert d-none py-2 small mb-3" role="alert"></div>
+
+      <div class="table-responsive">
+        <table class="table table-hover de-admin-table" id="users-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>User</th>
+              <th>Full Name</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>University</th>
+              <th>Status</th>
+              <th>isUpdate</th>
+              <th>Created At</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="users-table-body">
+            <tr>
+              <td colspan="10" class="text-center py-5 text-secondary font-mono">
+                <div class="spinner-border spinner-border-sm text-info me-2" role="status"></div>
+                Loading users table...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- Add User Modal -->
+  <div class="modal fade" id="addUserModal" tabindex="-1" aria-labelledby="addUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content de-modal-content">
+        <div class="modal-header de-modal-header">
+          <h5 class="modal-title fw-bold" id="addUserModalLabel">
+            <i class="bi bi-person-plus-fill text-cyan me-2"></i> Add User
+          </h5>
+          <button type="button" class="btn-close btn-close-themed" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <form id="add-user-form">
+          <div class="modal-body">
+            <div id="add-user-alert" class="alert d-none py-2 small" role="alert"></div>
+
+            <!-- Step 1: Ask Role first -->
+            <div class="mb-3">
+              <label for="new-role" class="form-label small font-mono">Role</label>
+              <select class="form-select de-select" id="new-role" required></select>
+            </div>
+
+            <!-- University selection (shown for student, instructor, hod) -->
+            <div class="mb-3" id="university-field-wrap">
+              <label for="new-university-id" class="form-label small font-mono">University</label>
+              <select class="form-select de-select" id="new-university-id"></select>
+            </div>
+
+            <!-- Student Fields: Enrollment Range + Mail Protocol -->
+            <div id="student-fields">
+              <div class="row g-3 mb-3">
+                <div class="col-sm-6">
+                  <label for="new-start-enrollment" class="form-label small font-mono">Start Enrollment</label>
+                  <input type="text" class="form-control de-input font-mono" id="new-start-enrollment" placeholder="e.g. 24001">
+                </div>
+                <div class="col-sm-6">
+                  <label for="new-end-enrollment" class="form-label small font-mono">End Enrollment</label>
+                  <input type="text" class="form-control de-input font-mono" id="new-end-enrollment" placeholder="e.g. 24010">
+                </div>
+              </div>
+
+              <div class="mb-3">
+                <label for="new-mail-domain" class="form-label small font-mono">Mail Protocol / Domain</label>
+                <div class="input-group">
+                  <span class="input-group-text bg-transparent border-secondary text-secondary font-mono">@</span>
+                  <input type="text" class="form-control de-input font-mono" id="new-mail-domain" placeholder="e.g. university.edu">
+                </div>
+              </div>
+
+              <div class="de-preview-box mb-3 font-mono">
+                <div class="text-cyan fw-bold mb-1"><i class="bi bi-info-circle me-1"></i> Student Provisioning Preview</div>
+                <div>Email: <span id="prev-student-email" class="text-white">{enrollment}@{domain}</span></div>
+                <div>Password: <span id="prev-student-pass" class="text-white">DE_LAB_{enrollment}</span></div>
+                <div>Full Name: <span class="text-secondary">'' (empty)</span> | isUpdate: <span class="text-warning">False</span></div>
+              </div>
+            </div>
+
+            <!-- 1-by-1 Fields: Instructor / HOD / Tester / Admin -->
+            <div id="single-user-fields" class="d-none">
+              <div class="mb-3">
+                <label for="new-full-name" class="form-label small font-mono">Full Name</label>
+                <input type="text" class="form-control de-input" id="new-full-name" placeholder="e.g. Dr. Alex Morgan">
+              </div>
+
+              <div class="mb-3">
+                <label for="new-email" class="form-label small font-mono">Email</label>
+                <input type="email" class="form-control de-input" id="new-email" placeholder="e.g. alex.morgan@university.edu">
+              </div>
+
+              <div id="platform-extra-fields" class="d-none">
+                <div class="mb-3">
+                  <label for="new-platform-username" class="form-label small font-mono">Username (optional)</label>
+                  <input type="text" class="form-control de-input font-mono" id="new-platform-username" placeholder="Auto-generated from email if blank">
+                </div>
+                <div class="mb-3">
+                  <label for="new-platform-password" class="form-label small font-mono">Password (optional)</label>
+                  <input type="password" class="form-control de-input font-mono" id="new-platform-password" minlength="6" placeholder="Defaults to DE_LAB_{Prefix} if blank">
+                </div>
+              </div>
+
+              <div class="de-preview-box mb-3 font-mono">
+                <div class="text-cyan fw-bold mb-1"><i class="bi bi-info-circle me-1"></i> <span id="prev-single-role-label">Instructor</span> Provisioning (1 by 1)</div>
+                <div>Password: <span id="prev-inst-pass" class="text-white">DE_LAB_{Prefix}</span></div>
+                <div id="prev-uni-note">University ID: <span class="text-white">Required</span> | isUpdate: <span class="text-warning">False</span></div>
+              </div>
+            </div>
+
+            <div class="mb-1">
+              <label for="new-initial-status" class="form-label small font-mono">Initial Status</label>
+              <select class="form-select de-select" id="new-initial-status"></select>
+            </div>
+          </div>
+
+          <div class="modal-footer de-modal-footer">
+            <button type="button" class="btn btn-de-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" id="btn-submit-add-user" class="btn btn-de-primary btn-sm font-mono">
+              <i class="bi bi-check-lg me-1"></i> Create User(s)
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit User Modal -->
+  <div class="modal fade" id="editUserModal" tabindex="-1" aria-labelledby="editUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content de-modal-content">
+        <div class="modal-header de-modal-header">
+          <h5 class="modal-title fw-bold" id="editUserModalLabel">
+            <i class="bi bi-pencil-square text-cyan me-2"></i> Edit User
+          </h5>
+          <button type="button" class="btn-close btn-close-themed" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <form id="edit-user-form">
+          <div class="modal-body">
+            <div id="edit-user-alert" class="alert d-none py-2 small" role="alert"></div>
+            <input type="hidden" id="edit-user-id">
+
+            <div class="mb-3">
+              <label for="edit-full-name" class="form-label small font-mono">Full Name</label>
+              <input type="text" class="form-control de-input" id="edit-full-name" maxlength="120">
+            </div>
+
+            <div class="mb-3">
+              <label for="edit-username" class="form-label small font-mono">Username</label>
+              <input type="text" class="form-control de-input font-mono" id="edit-username" required>
+            </div>
+
+            <div class="mb-3">
+              <label for="edit-email" class="form-label small font-mono">Email</label>
+              <input type="email" class="form-control de-input" id="edit-email" required>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-sm-6">
+                <label for="edit-role" class="form-label small font-mono">Role</label>
+                <select class="form-select de-select" id="edit-role"></select>
+              </div>
+              <div class="col-sm-6" id="edit-university-wrap">
+                <label for="edit-university-id" class="form-label small font-mono">University</label>
+                <select class="form-select de-select" id="edit-university-id"></select>
+              </div>
+            </div>
+
+            <div class="mb-1">
+              <label for="edit-status" class="form-label small font-mono">Status</label>
+              <select class="form-select de-select" id="edit-status"></select>
+            </div>
+          </div>
+
+          <div class="modal-footer de-modal-footer">
+            <button type="button" class="btn btn-de-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" id="btn-submit-edit-user" class="btn btn-de-primary btn-sm font-mono">
+              <i class="bi bi-check-lg me-1"></i> Save Changes
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div id="footer-mount"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script type="module" src="/js/app.js"></script>
+  <script type="module">
+    import { StorageEngine } from '/js/storage.js';
+    import { UIEngine } from '/js/ui.js';
+
+    let allUsers = [];
+    let universitiesList = [];
+    let manageableRoles = [];
+    let currentActor = null;
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatTimestamp(iso) {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return escapeHtml(iso);
+      return d.toLocaleString();
+    }
+
+    function roleBadgeClass(role) {
+      switch ((role || '').toLowerCase()) {
+        case 'admin': return 'de-badge-pink';
+        case 'tester': return 'de-badge-amber';
+        case 'hod': return 'de-badge-purple';
+        case 'instructor': return 'de-badge-green';
+        default: return 'de-badge-cyan';
+      }
+    }
+
+    function statusBadgeClass(status) {
+      switch ((status || '').toLowerCase()) {
+        case 'active': return 'de-badge-green';
+        case 'university_inactive': return 'de-badge-amber';
+        case 'university_access_revork': return 'de-badge-pink';
+        default: return 'bg-secondary';
+      }
+    }
+
+    function universityNameById(uniId) {
+      if (uniId === null || uniId === undefined || uniId === '') return 'NULL';
+      const found = universitiesList.find(u => Number(u.id) === Number(uniId));
+      return found ? `${found.name} (#${found.id})` : `University #${uniId}`;
+    }
+
+    function showStatusAlert(type, message) {
+      const el = document.getElementById('users-status-alert');
+      if (!el) return;
+      el.className = `alert alert-${type} py-2 small mb-3`;
+      el.textContent = message;
+      el.classList.remove('d-none');
+    }
+
+    function populateRoleSelect(selectEl, roles, currentVal = null) {
+      if (!selectEl) return;
+      selectEl.innerHTML = roles.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join('');
+      if (currentVal && roles.includes(currentVal)) {
+        selectEl.value = currentVal;
+      }
+    }
+
+    function populateUniversitySelect(selectEl, selectedId = null) {
+      if (!selectEl) return;
+      const actorRole = String(currentActor?.role || '').toLowerCase();
+      if (!universitiesList.length) {
+        selectEl.innerHTML = '<option value="">No universities available</option>';
+        return;
+      }
+      selectEl.innerHTML = universitiesList.map(u => {
+        const statusText = u.is_active ? '' : ' (Inactive)';
+        return `<option value="${escapeHtml(u.id)}">${escapeHtml(u.name)}${statusText}</option>`;
+      }).join('');
+      if (selectedId) {
+        selectEl.value = String(selectedId);
+      }
+      selectEl.disabled = actorRole !== 'admin';
+    }
+
+    function populateStatusSelect(selectEl, targetRole, currentStatus = 'active') {
+      if (!selectEl) return;
+      const actorRole = String(currentActor?.role || '').toLowerCase();
+      const isPlatform = ['admin', 'tester'].includes((targetRole || '').toLowerCase());
+      let options;
+      if (isPlatform) {
+        options = ['active', 'inactive'];
+      } else if (actorRole === 'admin') {
+        options = ['active', 'university_access_revork', 'university_inactive'];
+      } else {
+        options = ['active', 'university_access_revork'];
+      }
+      selectEl.innerHTML = options.map(opt => `<option value="${opt}">${opt}</option>`).join('');
+      if (options.includes(currentStatus)) {
+        selectEl.value = currentStatus;
+      }
+    }
+
+    function updateRoleFormVisibility() {
+      const role = document.getElementById('new-role')?.value || 'student';
+      const isStudent = role === 'student';
+      const isPlatform = ['admin', 'tester'].includes(role);
+
+      document.getElementById('student-fields')?.classList.toggle('d-none', !isStudent);
+      document.getElementById('single-user-fields')?.classList.toggle('d-none', isStudent);
+      document.getElementById('platform-extra-fields')?.classList.toggle('d-none', !isPlatform);
+      document.getElementById('university-field-wrap')?.classList.toggle('d-none', isPlatform);
+
+      const uniSelect = document.getElementById('new-university-id');
+      if (uniSelect) uniSelect.required = !isPlatform;
+
+      const startEl = document.getElementById('new-start-enrollment');
+      const endEl = document.getElementById('new-end-enrollment');
+      const domainEl = document.getElementById('new-mail-domain');
+      const nameEl = document.getElementById('new-full-name');
+      const emailEl = document.getElementById('new-email');
+      const submitBtn = document.getElementById('btn-submit-add-user');
+
+      if (startEl) startEl.required = isStudent;
+      if (endEl) endEl.required = isStudent;
+      if (domainEl) domainEl.required = isStudent;
+      if (nameEl) nameEl.required = !isStudent;
+      if (emailEl) emailEl.required = !isStudent;
+
+      if (submitBtn) {
+        submitBtn.innerHTML = isStudent
+          ? '<i class="bi bi-check-lg me-1"></i> Create Students'
+          : `<i class="bi bi-check-lg me-1"></i> Create ${role.toUpperCase() === 'HOD' ? 'HOD' : role}`;
+      }
+
+      const roleLabel = document.getElementById('prev-single-role-label');
+      if (roleLabel) roleLabel.textContent = role.toUpperCase() === 'HOD' ? 'HOD' : role.charAt(0).toUpperCase() + role.slice(1);
+
+      const uniNote = document.getElementById('prev-uni-note');
+      if (uniNote) {
+        uniNote.innerHTML = isPlatform
+          ? 'University ID: <span class="text-info">NULL</span> | isUpdate: <span class="text-warning">False (if default pwd)</span>'
+          : 'University ID: <span class="text-white">Assigned</span> | isUpdate: <span class="text-warning">False</span>';
+      }
+
+      populateStatusSelect(document.getElementById('new-initial-status'), role, 'active');
+      updatePreviews();
+    }
+
+    function updatePreviews() {
+      const startVal = (document.getElementById('new-start-enrollment')?.value || '').trim() || '{enrollment}';
+      const domainVal = (document.getElementById('new-mail-domain')?.value || '').trim().replace(/^@+/, '') || '{domain}';
+      const prevEmail = document.getElementById('prev-student-email');
+      const prevPass = document.getElementById('prev-student-pass');
+      if (prevEmail) prevEmail.textContent = `${startVal}@${domainVal}`;
+      if (prevPass) prevPass.textContent = `DE_LAB_${startVal}`;
+
+      const instName = (document.getElementById('new-full-name')?.value || '').trim();
+      const customPwd = (document.getElementById('new-platform-password')?.value || '').trim();
+      const prefixChar = instName ? instName[0] : '{Prefix}';
+      const prevInstPass = document.getElementById('prev-inst-pass');
+      if (prevInstPass) prevInstPass.textContent = customPwd ? '(Custom password)' : `DE_LAB_${prefixChar}`;
+    }
+
+    async function updateUserStatus(userId, nextStatus, selectEl, prevStatus) {
+      selectEl.disabled = true;
+      try {
+        const res = await fetch(`/api/users/${userId}/status`, {
+          method: 'PATCH',
+          headers: StorageEngine.getAuthHeaders(),
+          credentials: 'include',
+          body: JSON.stringify({ is_active: nextStatus })
+        });
+        const data = await res.json();
+        if (res.ok && data.status === 'ok') {
+          const idx = allUsers.findIndex(u => Number(u.id) === Number(userId));
+          if (idx !== -1 && data.user) allUsers[idx] = data.user;
+          UIEngine.showToast(data.message || 'Status updated', 'success');
+          renderUsersTable();
+        } else {
+          selectEl.value = prevStatus;
+          UIEngine.showToast(data.message || 'Failed to update status', 'danger');
+        }
+      } catch (err) {
+        selectEl.value = prevStatus;
+        UIEngine.showToast('Network error updating status', 'danger');
+      } finally {
+        selectEl.disabled = false;
+      }
+    }
+
+    function openEditModal(userId) {
+      const user = allUsers.find(u => Number(u.id) === Number(userId));
+      if (!user) return;
+
+      document.getElementById('edit-user-alert')?.classList.add('d-none');
+      document.getElementById('edit-user-id').value = user.id;
+      document.getElementById('edit-full-name').value = user.full_name || '';
+      document.getElementById('edit-username').value = user.username || '';
+      document.getElementById('edit-email').value = user.email || '';
+
+      const editRoleSelect = document.getElementById('edit-role');
+      const actorRole = String(currentActor?.role || '').toLowerCase();
+      const roleChoices = actorRole === 'admin' ? ['student', 'instructor', 'hod', 'tester', 'admin'] : manageableRoles;
+      populateRoleSelect(editRoleSelect, roleChoices, user.role);
+      editRoleSelect.disabled = actorRole === 'instructor';
+
+      const editUniSelect = document.getElementById('edit-university-id');
+      populateUniversitySelect(editUniSelect, user.university_id);
+      document.getElementById('edit-university-wrap')?.classList.toggle('d-none', ['admin', 'tester'].includes(user.role));
+
+      populateStatusSelect(document.getElementById('edit-status'), user.role, user.is_active);
+      new bootstrap.Modal(document.getElementById('editUserModal')).show();
+    }
+
+    function renderUsersTable() {
+      const tbody = document.getElementById('users-table-body');
+      const countBadge = document.getElementById('users-count-badge');
+      const searchVal = (document.getElementById('users-search')?.value || '').trim().toLowerCase();
+      const roleVal = (document.getElementById('users-role-filter')?.value || 'all').toLowerCase();
+      const statusVal = (document.getElementById('users-status-filter')?.value || 'all').toLowerCase();
+      const actorRole = String(currentActor?.role || '').toLowerCase();
+
+      const filtered = allUsers.filter(u => {
+        const matchesRole = roleVal === 'all' || String(u.role || '').toLowerCase() === roleVal;
+        const matchesStatus = statusVal === 'all' || String(u.is_active || '').toLowerCase() === statusVal;
+        const uniText = universityNameById(u.university_id);
+        const haystack = `${u.username || ''} ${u.full_name || ''} ${u.email || ''} ${uniText}`.toLowerCase();
+        const matchesSearch = !searchVal || haystack.includes(searchVal);
+        return matchesRole && matchesStatus && matchesSearch;
+      });
+
+      if (countBadge) {
+        countBadge.textContent = `${filtered.length} user${filtered.length === 1 ? '' : 's'}`;
+      }
+
+      if (!filtered.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="10" class="text-center py-5 text-secondary font-mono">
+              <i class="bi bi-people fs-3 d-block mb-2"></i>
+              No matching users found in the users table.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(u => {
+        const avatarSrc = escapeHtml(u.avatar_url || '/assets/icons/profile_avatar.png');
+        const isSelf = currentActor && Number(currentActor.id) === Number(u.id);
+        const isPlatform = ['admin', 'tester'].includes(String(u.role || '').toLowerCase());
+        const statusOptions = isPlatform
+          ? ['active', 'inactive']
+          : (actorRole === 'admin' ? ['active', 'university_access_revork', 'university_inactive'] : ['active', 'university_access_revork']);
+        if (!statusOptions.includes(u.is_active)) statusOptions.push(u.is_active);
+
+        const isUpdateBadge = u.isUpdate
+          ? '<span class="badge de-badge-green font-mono">true</span>'
+          : '<span class="badge de-badge-amber font-mono">false</span>';
+
+        return `
+          <tr>
+            <td class="font-mono">#${escapeHtml(u.id)}</td>
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <img src="${avatarSrc}" onerror="this.onerror=null; this.src='/assets/icons/profile_avatar.png';" alt="Avatar" class="de-user-avatar">
+                <span class="font-mono fw-semibold">${escapeHtml(u.username)}</span>
+              </div>
+            </td>
+            <td>${escapeHtml(u.full_name || '—')}</td>
+            <td class="font-mono small">${escapeHtml(u.email)}</td>
+            <td><span class="badge ${roleBadgeClass(u.role)} font-mono">${escapeHtml(u.role)}</span></td>
+            <td class="font-mono small">${escapeHtml(universityNameById(u.university_id))}</td>
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <select class="form-select form-select-sm de-select de-status-select user-status-select"
+                        data-user-id="${escapeHtml(u.id)}"
+                        data-prev-status="${escapeHtml(u.is_active)}"
+                        ${isSelf ? 'disabled title="Cannot change your own status"' : ''}>
+                  ${statusOptions.map(st => `<option value="${escapeHtml(st)}" ${st === u.is_active ? 'selected' : ''}>${escapeHtml(st)}</option>`).join('')}
+                </select>
+                <span class="badge ${statusBadgeClass(u.is_active)} font-mono d-none d-xl-inline-block">${escapeHtml(u.is_active)}</span>
+              </div>
+            </td>
+            <td>${isUpdateBadge}</td>
+            <td class="font-mono small text-secondary">${formatTimestamp(u.created_at)}</td>
+            <td>
+              <div class="d-flex gap-1">
+                <button type="button" class="btn btn-sm btn-outline-info btn-edit-user" data-user-id="${escapeHtml(u.id)}" title="Edit user">
+                  <i class="bi bi-pencil"></i>
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-danger btn-delete-user" data-user-id="${escapeHtml(u.id)}" ${isSelf ? 'disabled title="Cannot delete yourself"' : 'title="Delete user"'}>
+                  <i class="bi bi-trash"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.user-status-select').forEach(sel => {
+        sel.addEventListener('change', () => {
+          updateUserStatus(sel.dataset.userId, sel.value, sel, sel.dataset.prevStatus);
+        });
+      });
+
+      document.querySelectorAll('.btn-edit-user').forEach(btn => {
+        btn.addEventListener('click', () => openEditModal(btn.dataset.userId));
+      });
+
+      document.querySelectorAll('.btn-delete-user').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          if (!confirm('Delete this user account?')) return;
+          try {
+            const res = await fetch(`/api/users/${btn.dataset.userId}`, {
+              method: 'DELETE',
+              headers: StorageEngine.getAuthHeaders(),
+              credentials: 'include'
+            });
+            const data = await res.json();
+            if (res.ok && data.status === 'ok') {
+              UIEngine.showToast('User deleted', 'success');
+              await loadUsers();
+            } else {
+              UIEngine.showToast(data.message || 'Delete failed', 'danger');
+            }
+          } catch (err) {
+            UIEngine.showToast('Network error deleting user', 'danger');
+          }
+        });
+      });
+    }
+
+    async function loadUniversities() {
+      try {
+        const res = await fetch('/api/universities', {
+          method: 'GET',
+          headers: StorageEngine.getAuthHeaders(),
+          credentials: 'include'
+        });
+        if (res.ok) {
+          const data = await res.json();
+          universitiesList = data.universities || [];
+        }
+      } catch (err) {
+        console.warn('Unable to load universities:', err);
+      }
+      populateUniversitySelect(document.getElementById('new-university-id'), currentActor?.university_id);
+    }
+
+    async function loadUsers() {
+      const alertEl = document.getElementById('users-status-alert');
+      if (alertEl) alertEl.classList.add('d-none');
+
+      try {
+        const res = await fetch('/api/users', {
+          method: 'GET',
+          headers: StorageEngine.getAuthHeaders(),
+          credentials: 'include'
+        });
+
+        if (res.status === 401) {
+          window.location.replace(`/login?next=${encodeURIComponent('/users')}`);
+          return;
+        }
+        if (res.status === 403) {
+          window.location.replace('/');
+          return;
+        }
+
+        const data = await res.json();
+        if (!res.ok || data.status !== 'ok') {
+          showStatusAlert('danger', data.message || 'Failed to load users table.');
+          return;
+        }
+
+        allUsers = Array.isArray(data.users) ? data.users : [];
+        manageableRoles = Array.isArray(data.manageable_roles) ? data.manageable_roles : ['student'];
+        populateRoleSelect(document.getElementById('new-role'), manageableRoles, manageableRoles[0]);
+        updateRoleFormVisibility();
+        renderUsersTable();
+      } catch (err) {
+        showStatusAlert('danger', 'Unable to connect to the backend server.');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      const authState = await StorageEngine.checkAuthAPI();
+      currentActor = authState.user || StorageEngine.getUser();
+      const actorRole = String(currentActor?.role || '').toLowerCase();
+
+      const scopeBadge = document.getElementById('scope-badge');
+      if (scopeBadge) {
+        if (actorRole === 'admin') {
+          scopeBadge.textContent = 'Scope: All Universities & Testers (Admin)';
+        } else if (actorRole === 'hod') {
+          scopeBadge.textContent = 'Scope: Own University (Instructors & Students)';
+        } else if (actorRole === 'instructor') {
+          scopeBadge.textContent = 'Scope: Own University (Students Only)';
+        }
+      }
+
+      await loadUniversities();
+      await loadUsers();
+
+      document.getElementById('users-search')?.addEventListener('input', renderUsersTable);
+      document.getElementById('users-role-filter')?.addEventListener('change', renderUsersTable);
+      document.getElementById('users-status-filter')?.addEventListener('change', renderUsersTable);
+      document.getElementById('btn-refresh-users')?.addEventListener('click', async () => {
+        await loadUniversities();
+        await loadUsers();
+      });
+
+      document.getElementById('new-role')?.addEventListener('change', updateRoleFormVisibility);
+      document.getElementById('new-start-enrollment')?.addEventListener('input', updatePreviews);
+      document.getElementById('new-mail-domain')?.addEventListener('input', updatePreviews);
+      document.getElementById('new-full-name')?.addEventListener('input', updatePreviews);
+      document.getElementById('new-platform-password')?.addEventListener('input', updatePreviews);
+
+      document.getElementById('edit-role')?.addEventListener('change', (e) => {
+        const nextRole = e.target.value;
+        const isPlatform = ['admin', 'tester'].includes(nextRole);
+        document.getElementById('edit-university-wrap')?.classList.toggle('d-none', isPlatform);
+        populateStatusSelect(document.getElementById('edit-status'), nextRole, document.getElementById('edit-status').value);
+      });
+
+      const addForm = document.getElementById('add-user-form');
+      const addAlert = document.getElementById('add-user-alert');
+      const submitBtn = document.getElementById('btn-submit-add-user');
+
+      function showAddAlert(type, msg) {
+        if (!addAlert) return;
+        addAlert.className = `alert alert-${type} py-2 small`;
+        addAlert.textContent = msg;
+        addAlert.classList.remove('d-none');
+      }
+
+      addForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        addAlert?.classList.add('d-none');
+
+        const role = document.getElementById('new-role').value;
+        const isPlatform = ['admin', 'tester'].includes(role);
+        const initialStatus = document.getElementById('new-initial-status').value;
+
+        let payload = { role, is_active: initialStatus };
+        if (!isPlatform) {
+          payload.university_id = document.getElementById('new-university-id').value;
+        }
+
+        if (role === 'student') {
+          payload.start_enrollment = document.getElementById('new-start-enrollment').value.trim();
+          payload.end_enrollment = document.getElementById('new-end-enrollment').value.trim();
+          payload.mail_domain = document.getElementById('new-mail-domain').value.trim().replace(/^@+/, '');
+        } else {
+          payload.full_name = document.getElementById('new-full-name').value.trim();
+          payload.email = document.getElementById('new-email').value.trim();
+          if (isPlatform) {
+            const uname = document.getElementById('new-platform-username').value.trim();
+            const pwd = document.getElementById('new-platform-password').value;
+            if (uname) payload.username = uname;
+            if (pwd) payload.password = pwd;
+          }
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span>Saving...';
+
+        try {
+          const res = await fetch('/api/users', {
+            method: 'POST',
+            headers: StorageEngine.getAuthHeaders(),
+            credentials: 'include',
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+
+          if (res.ok && data.status === 'ok') {
+            addForm.reset();
+            populateRoleSelect(document.getElementById('new-role'), manageableRoles, role);
+            populateUniversitySelect(document.getElementById('new-university-id'), currentActor?.university_id);
+            updateRoleFormVisibility();
+            bootstrap.Modal.getInstance(document.getElementById('addUserModal'))?.hide();
+            UIEngine.showToast(data.message || 'User(s) added successfully', 'success');
+            await loadUsers();
+          } else {
+            showAddAlert('danger', data.message || 'Failed to add user.');
+          }
+        } catch (err) {
+          showAddAlert('danger', 'Network error while creating user.');
+        } finally {
+          submitBtn.disabled = false;
+          updateRoleFormVisibility();
+        }
+      });
+
+      const editForm = document.getElementById('edit-user-form');
+      const editAlert = document.getElementById('edit-user-alert');
+      const editSubmitBtn = document.getElementById('btn-submit-edit-user');
+
+      editForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        editAlert?.classList.add('d-none');
+
+        const userId = document.getElementById('edit-user-id').value;
+        const role = document.getElementById('edit-role').value;
+        const isPlatform = ['admin', 'tester'].includes(role);
+        const payload = {
+          full_name: document.getElementById('edit-full-name').value.trim(),
+          username: document.getElementById('edit-username').value.trim(),
+          email: document.getElementById('edit-email').value.trim(),
+          role,
+          is_active: document.getElementById('edit-status').value,
+          university_id: isPlatform ? null : document.getElementById('edit-university-id').value
+        };
+
+        editSubmitBtn.disabled = true;
+        editSubmitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span>Saving...';
+
+        try {
+          const res = await fetch(`/api/users/${userId}`, {
+            method: 'PATCH',
+            headers: StorageEngine.getAuthHeaders(),
+            credentials: 'include',
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (res.ok && data.status === 'ok') {
+            bootstrap.Modal.getInstance(document.getElementById('editUserModal'))?.hide();
+            UIEngine.showToast('User updated successfully', 'success');
+            await loadUsers();
+          } else {
+            editAlert.className = 'alert alert-danger py-2 small';
+            editAlert.textContent = data.message || 'Failed to update user.';
+            editAlert.classList.remove('d-none');
+          }
+        } catch (err) {
+          editAlert.className = 'alert alert-danger py-2 small';
+          editAlert.textContent = 'Network error updating user.';
+          editAlert.classList.remove('d-none');
+        } finally {
+          editSubmitBtn.disabled = false;
+          editSubmitBtn.innerHTML = '<i class="bi bi-check-lg me-1"></i> Save Changes';
+        }
+      });
+    });
+  </script>
+</body>
+</html>

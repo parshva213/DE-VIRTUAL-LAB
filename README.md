@@ -1,234 +1,246 @@
-# DE VIRTUAL LAB
-## Digital Electronics Learning, Circuit Simulation and Community Q&A Platform
+# DE Virtual Lab — Digital Electronics Virtual Lab
 
-**Project Type:** Web-Based Educational Application  
-**Technology Stack:** Flask, Python, HTML, CSS, JavaScript, Bootstrap 5, PostgreSQL  
-**Project Team:** [Team Name / Members]  
-**Faculty Guide:** [Faculty Name]  
-**Institution:** [College Name]
+A full-stack web application for learning Digital Electronics through interactive logic gate schematics, a drag-and-drop circuit simulator, Boolean algebra & Karnaugh Map minimization tools, guided lab experiments, hardware kit APIs, and student progress tracking.
 
-## 1. Abstract
+---
 
-DE Virtual Lab is a web-based educational platform designed to help students learn digital electronics through interactive simulations, circuit design, practical experiments, and community discussions.
+## Key Features
 
-The application will use Flask and Python for URL routing, page rendering, logic calculations, and backend operations. HTML, CSS, JavaScript, and Bootstrap will provide the user interface, while PostgreSQL will store user accounts, discussion posts, replies, and learning records.
+### Interactive Learning & Minimization
+- **Home & Live Gate Demo** (`/`) — Interactive AND-gate SVG circuit schematic synced in real time with input switches and a live-highlighted truth table.
+- **Learn Hub** (`/learn` or `/hub`) — Interactive Number Systems & Complement Converter (Decimal, Binary, Octal, Hexadecimal, 8-bit 1's and 2's Complement) alongside core digital electronics lessons.
+- **Boolean Logic & Canonical Solver** (`/boolean`) — Canonical Sum of Products (`SOP Σm`) derivation for primitive gates (`AND`, `OR`, `NOT`, `NAND`, `NOR`, `XOR`, `XNOR`) and a Boolean algebra laws reference table.
+- **Karnaugh Map (K-Map) Solver** (`/kmap`) — Interactive 2-, 3-, and 4-variable K-Map grid with cell toggles and a generalized Quine–McCluskey minimal SOP solver.
+- **Truth Table Generator** (`/truth-table`) — Generates $2^n$ row truth tables (2 to 4 inputs) with live bit switches and CSV export.
+- **Q&A Forum** (`/quiz` or `/qa`) — Searchable, category-filtered digital electronics Q&A discussion board (authentication required).
 
-The platform will include user registration and login, learning resources, logic gate simulation, truth table generation, Boolean algebra, Karnaugh maps, and a drag-and-drop circuit builder. Users will be able to create circuits using gates such as AND, OR, NOT, NAND, NOR, XOR, and XNOR, observe calculated outputs, and explore the Look-Ahead Carry Generator (LACG).
+### Virtual & Hardware Labs
+- **Logic Gates & Schematics** (`/gates`) — Real-time SVG signal propagation stage for `AND`, `OR`, `NOT`, `NAND`, `NOR`, `XOR`, and `XNOR` gates with truth table preview and CSV export.
+- **Digital Circuit Simulator** (`/simulator`) — Full-screen Cedar Logic-style drag-and-drop workspace (`1024px+` desktop screen guard, authentication required) supporting:
+  - Multi-input gates (2 to 8 inputs), wire routing, zoom, grid snapping, and undo/redo history
+  - Real-time digital signal evaluation and clock pulse simulation
+  - Cloud project save, load, update, and delete backed by PostgreSQL (`/api/circuits`)
+- **Hardware Interface** (`/hardware`) — Hardware trainer kit and TTL IC catalog integration (`/api/hardware`) designed for desktop display (`1024px+`, authentication required).
+- **Virtual Experiments Manual** (`/experiments`) — 6 syllabus-aligned digital electronics experiments with guided procedures, verification checks, and completion tracking (authentication required).
 
-Instead of a conventional quiz page, the platform will provide a community Q&A section where authenticated users can post doubts, share solutions, reply to questions, and respond to existing comments. This will encourage collaborative learning and knowledge sharing. Hardware integration will be supported as a planned feature, depending on the selected device and communication interface.
+### Accounts, Progress & UI
+- **Authentication** (`/login`, `/signup`) — User registration and sign-in backed by PostgreSQL, Werkzeug password hashing, Flask sessions, and signed `itsdangerous` bearer tokens (`X-Auth-Token` / `Authorization: Bearer`).
+- **Progress Dashboard** (`/progress`) — Tracks completed experiments, quiz history, learning points, and JSON progress report export (authentication required).
+- **Theme Engine** — Cyber Dark, Clean Light, and System Auto modes persisted in `localStorage`.
 
-## 2. Problem Statement
+---
 
-Students often struggle to connect digital electronics theory with practical circuit behavior. They may also lack a convenient platform to ask technical questions, receive explanations, and discuss solutions with other learners.
+## Technology Stack
 
-Traditional laboratories have limitations involving equipment access, setup time, and opportunities for repeated practice. Learning resources and student discussions are also frequently scattered across different platforms.
-
-DE Virtual Lab aims to solve these problems by combining digital electronics learning, interactive circuit simulation, practical experiment guidance, user accounts, and a community Q&A system in one application.
-
-## 3. Objectives
-
-- Provide a centralized digital electronics learning platform.
-- Implement secure user registration and login.
-- Simulate logic gates and generate truth tables.
-- Allow drag-and-drop circuit creation and connections.
-- Support Boolean algebra and Karnaugh map simplification.
-- Demonstrate LACG operation.
-- Provide guided experiments and hardware instructions.
-- Allow users to post doubts and share solutions.
-- Support nested replies and discussion interactions.
-- Store user and discussion data in PostgreSQL.
-- Track supported learning activities.
-- Prepare for future physical hardware integration.
-
-## 4. Proposed System
-
-The system will contain four main parts:
-
-**Frontend:** HTML, CSS, JavaScript, and Bootstrap for page layouts, circuit interactions, forms, and discussion feeds.
-
-**Backend:** Flask and Python for routing, authentication logic, logic calculations, post management, reply handling, validation, and database operations.
-
-**Database:** PostgreSQL for user accounts, posts, replies, and supported learning records.
-
-**Hardware Interface:** A planned communication layer for connecting supported circuits to a microcontroller or other compatible device.
-
-The browser can perform immediate simulator updates using JavaScript, while Python provides backend calculations and services where appropriate. Both should follow consistent logic definitions.
-
-## 5. Application Pages
-
-| Page | Purpose |
+| Layer | Technologies |
 |---|---|
-| `index.html` | Home page and main navigation |
-| `login.html` | Existing user authentication |
-| `signup.html` | New user registration |
-| `profile.html` | User information and discussion activity |
-| `learn.html` | Digital electronics learning material |
-| `simulator.html` | Logic simulation and drag-and-drop circuit builder |
-| `truth-table.html` | Automatic truth table generation |
-| `boolean.html` | Boolean expression evaluation |
-| `kmap.html` | Karnaugh map visualization and simplification |
-| `experiments.html` | Guided experiments and observations |
-| `hardware.html` | Hardware setup and connection status |
-| `qa.html` | Community questions, answers, and replies |
-| `progress.html` | Learning activity and progress records |
+| **Backend** | Python 3.10+, Flask 3.1, Flask-CORS, Werkzeug, `itsdangerous`, `python-dotenv` |
+| **Database** | PostgreSQL (`psycopg` 3 with `dict_row`) |
+| **Frontend** | HTML5, CSS3, Vanilla JavaScript (ES Modules), Bootstrap 5.3, Bootstrap Icons |
+| **Simulator / Lab UI** | Custom SVG Vector Renderer, jQuery UI (drag/drop workspace), React 18 & Babel Standalone (`hardware.html`) |
+| **Dev Proxy & Runner** | Unified dual-server launcher (`server.py`) with colored request logs and `/api/*` proxy (`frontend_server.py`, `requests`) |
 
-The Q&A page replaces the previous Quiz page. Login and Signup are additional pages. A separate logout action will end the user's authenticated session.
+---
 
-## 6. Main Modules
+## Project Structure
 
-### 6.1 Authentication and User Profiles
-- Register new users.
-- Validate login credentials.
-- Securely hash passwords.
-- Maintain authenticated sessions.
-- Allow users to view and edit permitted profile information.
-- Provide logout functionality.
-- Restrict posting, replying, and editing to authorized users.
+```text
+DE-V/
+├── server.py                      # Unified dev runner (frontend :8000 + backend :5000)
+├── frontend_server.py             # Serves frontend HTML/CSS/JS/assets & proxies /api/*
+├── requirements.txt               # Python dependencies
+├── .env.example                   # Environment variable template
+├── database/
+│   └── schema.sql                 # PostgreSQL schema (tables & indexes)
+├── backend/
+│   ├── app.py                     # Flask application factory & /api/health endpoints
+│   ├── db.py                      # PostgreSQL connection management via psycopg
+│   ├── auth/
+│   │   ├── routes.py              # /api/auth (check, register, login, logout)
+│   │   └── utils.py               # Signed token & session user resolution
+│   ├── simulator/
+│   │   └── routes.py              # /api/circuits CRUD endpoints
+│   ├── progress/
+│   │   └── routes.py              # /api/progress metrics, experiment & activity logging
+│   └── hardware/
+│       └── routes.py              # /api/hardware boards, TTL IC catalog & mock control
+├── frontend/
+│   ├── index.html                 # Home page & live AND-gate demo
+│   ├── login.html                 # Sign in page
+│   ├── signup.html                # Registration page
+│   ├── experiments.html           # Guided virtual experiments manual
+│   ├── progress.html              # Student progress dashboard
+│   ├── basic/
+│   │   ├── learn/
+│   │   │   ├── hub.html           # Learn Hub & number system converter
+│   │   │   └── quiz.html          # Q&A Forum page
+│   │   └── minimization/
+│   │       ├── boolean.html       # Boolean Logic & Canonical SOP solver
+│   │       ├── kmap.html          # 2/3/4-variable K-Map solver
+│   │       └── truth-table.html   # Truth table generator & CSV export
+│   └── lab/
+│       ├── gates.html             # Logic gates & signal propagation schematic
+│       ├── simulator.html         # Full-screen circuit simulator workspace
+│       └── hardware.html          # Hardware interface panel
+├── css/                           # Core, navbar, simulator, responsive & screen-guard styles
+├── js/                            # Modular frontend engines (app, auth, gates, kmap, cedarSimulator, etc.)
+└── assets/
+    └── icons/                     # App logo and avatar icons
+```
 
-### 6.2 Flask Routing
-- Map URLs to the correct pages and operations.
-- Render HTML templates.
-- Serve static CSS and JavaScript files.
-- Return HTML pages or JSON data as required.
-- Apply authentication checks to protected routes.
+---
 
-### 6.3 Logic Gate Engine
-- Calculate outputs for AND, OR, NOT, NAND, NOR, XOR, and XNOR.
-- Validate binary inputs.
-- Generate truth tables.
-- Provide reusable calculations for the simulator and learning modules.
+## Getting Started
 
-### 6.4 Drag-and-Drop Circuit Builder
-- Place logic gates on a workspace.
-- Move, connect, edit, and remove components.
-- Set binary input values.
-- Display wires, intermediate signals, and outputs.
-- Evaluate supported circuit configurations.
-- Detect invalid connections and unsupported circuit loops.
-- Reset or clear the workspace.
+### 1. Prerequisites
+- **Python 3.10+**
+- **PostgreSQL** (running locally or accessible via network)
 
-### 6.5 Boolean Algebra and Karnaugh Maps
-- Evaluate supported Boolean expressions.
-- Generate truth tables from expressions.
-- Display Karnaugh maps.
-- Identify valid groups.
-- Produce and verify simplified expressions.
+### 2. Clone & Create Virtual Environment
 
-### 6.6 Look-Ahead Carry Generator
-- Accept binary operands and an initial carry.
-- Calculate propagate and generate signals.
-- Calculate carry outputs and sum bits.
-- Compare results with normal binary addition.
-- Explain the difference between look-ahead and ripple-carry approaches.
+```powershell
+git clone <your-repo-url> DE-V
+cd DE-V
 
-### 6.7 Community Q&A
-- Create a question or post describing a doubt.
-- Add a title, description, and relevant topic.
-- View questions posted by other users.
-- Reply with explanations, working steps, or solutions.
-- Reply to existing replies, creating nested discussions.
-- Edit or delete permitted content.
-- Display author details and timestamps.
-- Support likes or helpful-answer indicators if included in the final scope.
-- Report inappropriate content and provide moderation controls where implemented.
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
 
-### 6.8 Database and Progress
-- Store user profiles and authentication data.
-- Store questions, replies, and discussion relationships.
-- Record supported learning activities.
-- Display the user's discussion activity and learning progress.
+> On Linux/macOS, activate with `source .venv/bin/activate`.
 
-### 6.9 Hardware Integration
-- Display hardware setup instructions.
-- Support the selected device communication method.
-- Validate received hardware data.
-- Clearly distinguish simulated outputs from physical measurements.
+### 3. Install Dependencies
 
-## 7. Community Q&A Workflow
+```powershell
+pip install --upgrade pip
+pip install -r requirements.txt
+```
 
-1. A user signs up or logs in.
-2. The user opens the Q&A page.
-3. The user posts a question describing a doubt.
-4. Other authenticated users read the question.
-5. Users submit answers, explanations, or solutions.
-6. Participants reply to existing answers to discuss them further.
-7. The author and other participants can continue the discussion.
-8. Users can mark a helpful or accepted answer if this feature is implemented.
-9. The system stores the discussion in PostgreSQL and displays it as a conversation thread.
+### 4. Configure Environment Variables
 
-The interface will resemble a social discussion feed, but its main purpose is technical learning and collaborative problem-solving.
+Copy `.env.example` to `.env` and update it with your PostgreSQL connection string:
 
-## 8. Database Design
+```powershell
+Copy-Item .env.example .env
+```
 
-The initial database may contain these tables:
+`.env` variables:
 
-| Table | Main purpose |
-|---|---|
-| `users` | User ID, username, email, password hash, profile details |
-| `questions` | Question ID, author ID, title, description, topic, timestamps |
-| `replies` | Reply ID, question ID, author ID, parent reply ID, content, timestamps |
-| `post_likes` | User interactions with questions or replies, if implemented |
-| `accepted_answers` | Accepted solution references, if implemented |
-| `reports` | Reports of inappropriate posts or replies, if implemented |
-| `learning_progress` | Supported learning activity records |
+```env
+DATABASE_URL=postgresql://user_name:password@localhost:5432/digital_electronics
+FLASK_SECRET_KEY=your-secret-key
+FRONTEND_PORT=8000
+BACKEND_PORT=5000
+BACKEND_HOST=127.0.0.1
+```
 
-The `parent_reply_id` field allows a reply to reference another reply, supporting nested discussions. A top-level reply can have no parent reply.
+### 5. Initialize the PostgreSQL Database
 
-Database constraints and authorization checks will ensure that records reference valid users and discussions.
+Create the database and apply `database/schema.sql`:
 
-## 9. Technology Stack
+```powershell
+createdb digital_electronics
+psql -d digital_electronics -f database/schema.sql
+```
 
-| Technology | Purpose |
-|---|---|
-| Flask | Routing, templates, backend endpoints |
-| Python | Logic calculations, authentication services, and data processing |
-| HTML5 and CSS3 | Page structure and styling |
-| JavaScript | Circuit builder and dynamic interactions |
-| Bootstrap 5 | Responsive interface |
-| PostgreSQL | Persistent data storage |
-| NumPy and Pandas | Selected numerical and data-processing tasks |
-| Matplotlib | Selected data visualizations |
-| Web Serial, WebHID, or Python serial | Potential hardware communication, depending on device support |
+---
 
-## 10. Security and Validation
+## Running the Application
 
-- Store passwords as secure hashes, never as plain text.
-- Validate and normalize user inputs on the server.
-- Use parameterized database queries or a suitable ORM.
-- Restrict protected routes to authenticated users.
-- Verify that users can edit or delete only content they are authorized to manage.
-- Protect state-changing forms and requests against CSRF where applicable.
-- Escape or sanitize user-generated content to prevent cross-site scripting.
-- Apply reasonable limits to post length and request frequency.
-- Provide a moderation and reporting workflow if the community is publicly accessible.
+### Option A: Unified Development Server (Recommended)
 
-## 11. Development Phases
+`server.py` starts both the backend API server (port `5000`) and the frontend server (port `8000`) in one process, proxying `/api/*` requests from the frontend to the backend:
 
-1. Project setup and Flask configuration.
-2. Page templates, static files, and navigation.
-3. Signup, login, logout, and user profiles.
-4. Logic engine and truth table generation.
-5. Boolean algebra and Karnaugh map modules.
-6. Drag-and-drop circuit builder and LACG.
-7. Experiments and hardware guidance.
-8. Community Q&A, nested replies, and moderation.
-9. PostgreSQL integration and learning progress.
-10. Hardware integration, testing, and deployment.
+```powershell
+python server.py
+```
 
-## 12. Expected Outcome
+Open **`http://localhost:8000`** in your browser.
 
-The expected result is a responsive digital electronics platform that combines learning materials, logic simulation, drag-and-drop circuit design, guided experiments, and a collaborative Q&A community.
+### Option B: Run Frontend and Backend Separately
 
-Students will be able to experiment with logic gates, analyze Boolean expressions, explore LACG behavior, and ask or answer technical questions. User accounts and PostgreSQL will support persistent discussions and user-specific activity.
+Terminal 1 (Backend API):
+```powershell
+python -m backend.app
+```
 
-Hardware integration will be added and verified according to the selected device and laboratory setup.
+Terminal 2 (Frontend + `/api/*` proxy):
+```powershell
+python frontend_server.py
+```
 
-## 13. Conclusion
+### Verify Health
 
-DE Virtual Lab aims to combine digital electronics education and collaborative learning in a single web application. Flask and Python will manage routing and backend operations, while JavaScript will provide interactive circuit construction and responsive simulator behavior.
+- Backend health: `GET http://localhost:5000/api/health`
+- Database connectivity: `GET http://localhost:5000/api/health/db`
 
-The addition of authentication, user profiles, and a nested Q&A discussion system will allow students to share doubts, discuss solutions, and learn from one another. Together with circuit simulation, Boolean analysis, LACG visualization, and planned hardware integration, the platform will provide a foundation for interactive and community-driven digital electronics learning.
+---
 
-## 14. References
+## Routes & API Reference
 
-The final report should include the official documentation and actual resources used, including Flask, Python, PostgreSQL, Bootstrap, and the manufacturer's datasheet for any physical IC used in experiments.
+### Frontend Routes (`frontend_server.py` on port `8000`)
+
+| Route | Target Page | Auth Guard |
+|---|---|---|
+| `/` | `frontend/index.html` | Public |
+| `/learn`, `/hub` | `frontend/basic/learn/hub.html` | Public |
+| `/quiz`, `/qa` | `frontend/basic/learn/quiz.html` | Protected |
+| `/boolean` | `frontend/basic/minimization/boolean.html` | Public |
+| `/kmap` | `frontend/basic/minimization/kmap.html` | Public |
+| `/truth-table` | `frontend/basic/minimization/truth-table.html` | Public |
+| `/gates` | `frontend/lab/gates.html` | Public |
+| `/simulator` | `frontend/lab/simulator.html` | Protected (`≥ 1024px` screen) |
+| `/hardware` | `frontend/lab/hardware.html` | Protected (`≥ 1024px` screen) |
+| `/experiments` | `frontend/experiments.html` | Protected |
+| `/progress` | `frontend/progress.html` | Protected |
+| `/login`, `/signup` | `frontend/login.html`, `frontend/signup.html` | Public |
+
+### Backend API Endpoints (`backend/app.py` on port `5000`)
+
+#### Health
+- `GET /api/health` — Service status
+- `GET /api/health/db` — PostgreSQL connectivity check
+
+#### Authentication (`/api/auth`)
+- `GET /api/auth/check` — Check current session or token authentication
+- `POST /api/auth/register` — Register a new user (`username`, `email`, `password`, optional `full_name`, `role`)
+- `POST /api/auth/login` — Sign in with username/email and password; returns signed token & sets session
+- `POST /api/auth/logout` (`GET` also supported) — Clear session
+
+#### Circuit Simulator (`/api/circuits`)
+- `GET /api/circuits` — List saved circuits for the authenticated user
+- `GET /api/circuits/<id>` — Retrieve a saved circuit (owner or public)
+- `POST /api/circuits` — Save a new circuit (`title`, `description`, `circuit_json`, `is_public`)
+- `PUT` / `PATCH /api/circuits` or `/api/circuits/<id>` — Update an existing circuit
+- `DELETE /api/circuits/<id>` — Delete a user-owned circuit
+
+#### Progress (`/api/progress`)
+- `GET /api/progress` — Retrieve overall weighted progress (`experiments`, `quizzes`, `circuits`, `activity_count`)
+- `POST /api/progress/experiment` — Record experiment completion/status
+- `POST /api/progress/activity` — Log a learning activity event
+
+#### Hardware (`/api/hardware`)
+- `GET /api/hardware/boards` — List supported trainer kits and FPGA boards (`de-trainer-kit-v1`, `fpga-board-de10`)
+- `GET /api/hardware/ics` — List 74xx TTL IC catalog (supports `?category=...` filter)
+- `GET /api/hardware/status` — Get current trainer kit session state
+- `POST /api/hardware/control` — Update 8-bit switch inputs and clock pulse state
+
+---
+
+## Database Schema
+
+Defined in [`database/schema.sql`](database/schema.sql):
+
+- `users` — User accounts, hashed passwords, roles (`student`, `instructor`, `tester`, `admin`), and profile metadata
+- `experiments` — Experiment catalog (`slug`, `title`, `category`, `description`)
+- `experiment_progress` — Per-user experiment status and scores
+- `saved_circuits` — User circuit designs stored as `JSONB`
+- `quiz_attempts` — Quiz score records and answers (`JSONB`)
+- `qa_questions`, `qa_replies`, `qa_reports` — Schema for community Q&A questions, nested replies, and moderation reports
+- `learning_activity` — Timestamped user activity log (`JSONB` metadata)
+
+---
+
+## Current Module Notes
+
+- **Combinational & Sequential Navbar Groups:** Currently displayed in the top navigation bar as upcoming/configuring module placeholders (`frontend/combinational/` and `frontend/sequential/`).
+- **Q&A Forum:** The UI at `/quiz` (`/qa`) currently renders sample client-side Q&A threads; the corresponding `qa_questions`, `qa_replies`, and `qa_reports` tables are already defined in `database/schema.sql` for backend API integration.
