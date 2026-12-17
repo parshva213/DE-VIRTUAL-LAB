@@ -121,6 +121,11 @@ def is_user_manager(user) -> bool:
     return bool(user and str(user.get('role') or '').strip().lower() in ('admin', 'hod', 'instructor'))
 
 
+def is_quiz_manager(user) -> bool:
+    """Return True if the user role can add or remove quiz questions (hod, instructor)."""
+    return bool(user and str(user.get('role') or '').strip().lower() in ('hod', 'instructor'))
+
+
 def admin_required(fn):
     """Decorator enforcing authenticated admin access for route handlers."""
     @wraps(fn)
@@ -143,5 +148,18 @@ def user_management_required(fn):
             return jsonify({'status': 'error', 'message': 'Authentication required'}), 401
         if not is_user_manager(user):
             return jsonify({'status': 'error', 'message': 'Access denied'}), 403
+        return fn(user, *args, **kwargs)
+    return wrapper
+
+
+def quiz_management_required(fn):
+    """Decorator enforcing hod or instructor access for quiz question management."""
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        user = get_current_user_from_request()
+        if not user:
+            return jsonify({'status': 'error', 'message': 'Authentication required'}), 401
+        if not is_quiz_manager(user):
+            return jsonify({'status': 'error', 'message': 'Only HOD or Instructor can manage quiz questions'}), 403
         return fn(user, *args, **kwargs)
     return wrapper

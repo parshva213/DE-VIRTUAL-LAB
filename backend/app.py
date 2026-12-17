@@ -4,6 +4,7 @@ from flask import Flask, jsonify
 from flask_cors import CORS
 
 from backend.db import init_db, check_db_connection
+from backend.migrations import run_migrations
 from backend.logger import attach_request_logger, ensure_port_available, MAGENTA
 from backend.auth.routes import auth_bp
 from backend.simulator.routes import simulator_bp
@@ -12,6 +13,7 @@ from backend.hardware.routes import hardware_bp
 from backend.users.routes import users_bp
 from backend.qa.routes import qa_bp
 from backend.universities.routes import universities_bp
+from backend.quiz.routes import quiz_bp
 
 
 def create_app():
@@ -27,6 +29,16 @@ def create_app():
 
     # Attach unified terminal + file request/error logging (dev & production)
     attach_request_logger(app, "BACKEND", MAGENTA)
+
+    # Run any pending SQL migrations from database/migrations/ on startup
+    if os.getenv('SKIP_AUTO_MIGRATIONS') != '1':
+        try:
+            applied = run_migrations(logger=app.logger)
+            if applied:
+                print(f"[MIGRATIONS] Applied {len(applied)} migration(s): {', '.join(applied)}", flush=True)
+        except Exception as exc:
+            app.logger.error("Auto-migration check failed: %s", exc)
+            print(f"[MIGRATIONS] Warning: auto-migration failed: {exc}", flush=True)
 
     # Register modular API blueprints:
     # 1. Auth: /api/auth (check, register, login, logout)
@@ -49,6 +61,9 @@ def create_app():
 
     # 7. Universities Management: /api/universities
     app.register_blueprint(universities_bp)
+
+    # 8. Quiz Questions: /api/quiz/questions
+    app.register_blueprint(quiz_bp)
 
     # Health Checks
     @app.route('/api/health')

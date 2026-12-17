@@ -8,16 +8,24 @@ DROP TABLE IF EXISTS learning_activity CASCADE;
 DROP TABLE IF EXISTS qa_reports CASCADE;
 DROP TABLE IF EXISTS qa_replies CASCADE;
 DROP TABLE IF EXISTS qa_questions CASCADE;
+DROP TABLE IF EXISTS quiz_questions CASCADE;
 DROP TABLE IF EXISTS quiz_attempts CASCADE;
 DROP TABLE IF EXISTS saved_circuits CASCADE;
 DROP TABLE IF EXISTS experiment_progress CASCADE;
 DROP TABLE IF EXISTS experiments CASCADE;
 DROP TABLE IF EXISTS users CASCADE;
 DROP TABLE IF EXISTS university CASCADE;
+DROP TABLE IF EXISTS migrations CASCADE;
 
 -- ============================================================================
 -- CREATE TABLES
 -- ============================================================================
+CREATE TABLE IF NOT EXISTS migrations (
+    id              SERIAL PRIMARY KEY,
+    migration       VARCHAR(255) NOT NULL UNIQUE,
+    applied_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS university (
     id              SERIAL PRIMARY KEY,
     name            VARCHAR(200) NOT NULL UNIQUE,
@@ -89,6 +97,21 @@ CREATE TABLE IF NOT EXISTS quiz_attempts (
     attempted_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS quiz_questions (
+    id              SERIAL PRIMARY KEY,
+    question        TEXT NOT NULL,
+    option_a        TEXT NOT NULL,
+    option_b        TEXT NOT NULL,
+    option_c        TEXT NOT NULL,
+    option_d        TEXT NOT NULL,
+    correct_option  CHAR(1) NOT NULL CHECK (correct_option IN ('A', 'B', 'C', 'D')),
+    topic           VARCHAR(100) NOT NULL DEFAULT 'general',
+    explanation     TEXT,
+    created_by      INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS qa_questions (
     id              SERIAL PRIMARY KEY,
     user_id         INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -139,6 +162,8 @@ CREATE INDEX IF NOT EXISTS idx_users_university ON users(university_id);
 CREATE INDEX IF NOT EXISTS idx_experiment_progress_user ON experiment_progress(user_id);
 CREATE INDEX IF NOT EXISTS idx_saved_circuits_user ON saved_circuits(user_id);
 CREATE INDEX IF NOT EXISTS idx_quiz_attempts_user ON quiz_attempts(user_id);
+CREATE INDEX IF NOT EXISTS idx_quiz_questions_created_by ON quiz_questions(created_by);
+CREATE INDEX IF NOT EXISTS idx_quiz_questions_topic ON quiz_questions(topic);
 CREATE INDEX IF NOT EXISTS idx_qa_questions_user ON qa_questions(user_id);
 CREATE INDEX IF NOT EXISTS idx_qa_questions_topic ON qa_questions(topic);
 CREATE INDEX IF NOT EXISTS idx_qa_replies_question ON qa_replies(question_id);

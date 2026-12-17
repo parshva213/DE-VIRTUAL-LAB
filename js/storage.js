@@ -15,8 +15,12 @@ const STORAGE_KEYS = {
   // SessionStorage Keys
   SIMULATOR_STATE: 'de_simulator_state',
   ACTIVE_CIRCUIT: 'de_active_circuit',
-  ACTIVE_EXPERIMENT: 'de_active_experiment'
+  ACTIVE_EXPERIMENT: 'de_active_experiment',
+  AUTH_CHECK_CACHE: 'de_auth_check_cache'
 };
+
+const AUTH_CHECK_TTL_MS = 30 * 60 * 1000; // 30 minutes
+let _pendingAuthCheck = null;
 
 export const StorageEngine = {
   // --- AUTH METHODS ---
@@ -66,7 +70,53 @@ export const StorageEngine = {
       token
     };
     localStorage.setItem(STORAGE_KEYS.AUTH_USER, JSON.stringify(user));
+    this._setAuthCheckCache(true, user);
     return user;
+  },
+
+  _getAuthCheckCache() {
+    try {
+      const raw = sessionStorage.getItem(STORAGE_KEYS.AUTH_CHECK_CACHE);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed.expiresAt !== 'number' || Date.now() >= parsed.expiresAt) {
+        sessionStorage.removeItem(STORAGE_KEYS.AUTH_CHECK_CACHE);
+        return null;
+      }
+      const localUser = this.getUser();
+      if (parsed.authenticated && !localUser) return null;
+      if (!parsed.authenticated && localUser) return null;
+      return {
+        authenticated: Boolean(parsed.authenticated),
+        user: parsed.authenticated ? (parsed.user || localUser) : null
+      };
+    } catch (e) {
+      return null;
+    }
+  },
+
+  _setAuthCheckCache(authenticated, user) {
+    try {
+      sessionStorage.setItem(
+        STORAGE_KEYS.AUTH_CHECK_CACHE,
+        JSON.stringify({
+          authenticated: Boolean(authenticated),
+          user: authenticated ? user : null,
+          expiresAt: Date.now() + AUTH_CHECK_TTL_MS
+        })
+      );
+    } catch (e) {
+      // Ignore sessionStorage errors (e.g. private browsing restrictions)
+    }
+  },
+
+  _clearAuthCheckCache() {
+    _pendingAuthCheck = null;
+    try {
+      sessionStorage.removeItem(STORAGE_KEYS.AUTH_CHECK_CACHE);
+    } catch (e) {
+      // Ignore sessionStorage errors
+    }
   },
 
   async logout() {
@@ -80,35 +130,55 @@ export const StorageEngine = {
       console.warn('Backend logout call error:', err);
     }
     localStorage.removeItem(STORAGE_KEYS.AUTH_USER);
+    this._clearAuthCheckCache();
   },
 
   /**
    * Query the /api/auth/check endpoint to verify if device is logged in.
-   * Syncs local storage state with the backend DB response.
+   * Caches the verified session state in sessionStorage for 30 minutes
+   * so the API is not called repeatedly on every page navigation.
    */
-  async checkAuthAPI() {
-    try {
-      const res = await fetch('/api/auth/check', {
-        method: 'GET',
-        headers: this.getAuthHeaders(),
-        credentials: 'include'
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.authenticated && data.user) {
-          const updated = this.login({ ...data.user, token: this.getToken() });
-          return { authenticated: true, user: updated };
-        } else {
-          localStorage.removeItem(STORAGE_KEYS.AUTH_USER);
-          return { authenticated: false, user: null };
-        }
+  async checkAuthAPI(forceRefresh = false) {
+    if (!forceRefresh) {
+      const cached = this._getAuthCheckCache();
+      if (cached) {
+        return cached;
       }
-    } catch (err) {
-      console.warn('Auth check API unavailable:', err);
+      if (_pendingAuthCheck) {
+        return _pendingAuthCheck;
+      }
     }
-    // Fallback to local storage if API is temporarily unreachable
-    const local = this.getUser();
-    return { authenticated: Boolean(local), user: local };
+
+    const runCheck = async () => {
+      try {
+        const res = await fetch('/api/auth/check', {
+          method: 'GET',
+          headers: this.getAuthHeaders(),
+          credentials: 'include'
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.authenticated && data.user) {
+            const updated = this.login({ ...data.user, token: this.getToken() });
+            return { authenticated: true, user: updated };
+          } else {
+            localStorage.removeItem(STORAGE_KEYS.AUTH_USER);
+            this._setAuthCheckCache(false, null);
+            return { authenticated: false, user: null };
+          }
+        }
+      } catch (err) {
+        console.warn('Auth check API unavailable:', err);
+      }
+      // Fallback to local storage if API is temporarily unreachable
+      const local = this.getUser();
+      return { authenticated: Boolean(local), user: local };
+    };
+
+    _pendingAuthCheck = runCheck().finally(() => {
+      _pendingAuthCheck = null;
+    });
+    return _pendingAuthCheck;
   },
 
   // --- LOCAL STORAGE METHODS ---
