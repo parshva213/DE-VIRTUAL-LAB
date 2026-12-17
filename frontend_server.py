@@ -1,6 +1,9 @@
 import os
+import sys
 import requests
-from flask import Flask, Response, send_from_directory, abort, request, redirect
+from flask import Flask, Response, send_from_directory, abort, request, redirect, g
+
+from backend.logger import attach_request_logger, ensure_port_available, CYAN
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 FRONTEND_DIR = os.path.join(BASE_DIR, 'frontend')
@@ -12,6 +15,7 @@ BACKEND_HOST = os.getenv('BACKEND_HOST', '127.0.0.1')
 BACKEND_PORT = int(os.getenv('BACKEND_PORT', 5000))
 
 frontend_app = Flask(__name__, static_folder=FRONTEND_DIR)
+attach_request_logger(frontend_app, "FRONTEND", CYAN)
 
 
 @frontend_app.route('/css/<path:filename>')
@@ -53,6 +57,7 @@ def serve_sub_assets(sub, filename):
 @frontend_app.route('/api/<path:subpath>', methods=['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'])
 def proxy_api(subpath):
     target_url = f"http://{BACKEND_HOST}:{BACKEND_PORT}/api/{subpath}"
+    g._resolved_target = f"proxy({target_url})"
     headers = {k: v for k, v in request.headers if k.lower() != 'host'}
     try:
         resp = requests.request(
@@ -75,6 +80,7 @@ def proxy_api(subpath):
 
 @frontend_app.route('/')
 def home():
+    g._resolved_target = 'index.html'
     return send_from_directory(FRONTEND_DIR, 'index.html')
 
 
@@ -83,10 +89,12 @@ def serve_page_root(page):
     candidate = page if page.endswith('.html') else f"{page}.html"
     file_path = os.path.join(FRONTEND_DIR, candidate)
     if os.path.exists(file_path):
+        g._resolved_target = candidate
         return send_from_directory(FRONTEND_DIR, candidate)
 
     file_path_raw = os.path.join(FRONTEND_DIR, page)
     if os.path.exists(file_path_raw) and not os.path.isdir(file_path_raw):
+        g._resolved_target = page
         return send_from_directory(FRONTEND_DIR, page)
 
     alias_map = {
@@ -113,6 +121,7 @@ def serve_page_root(page):
     if cleaned in alias_map:
         alias_target = os.path.join(FRONTEND_DIR, alias_map[cleaned])
         if os.path.exists(alias_target):
+            g._resolved_target = alias_map[cleaned]
             return send_from_directory(FRONTEND_DIR, alias_map[cleaned])
 
     abort(404)
@@ -120,4 +129,7 @@ def serve_page_root(page):
 
 if __name__ == '__main__':
     port = int(os.getenv('FRONTEND_PORT', 8000))
+    if not ensure_port_available('0.0.0.0', port, 'FRONTEND'):
+        sys.exit(1)
+    print(f"[FRONTEND] Live at: http://localhost:{port} (logs: logs/app.log, logs/errors.log)", flush=True)
     frontend_app.run(host='0.0.0.0', port=port, debug=True)

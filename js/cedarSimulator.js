@@ -446,6 +446,9 @@ export const CedarSimulator = {
     // Deselect or start marquee when mousedown on canvas background
     $canvas.on('mousedown', (e) => {
       if (e.target.id === 'circuit-canvas-workspace' || e.target.id === 'wires-svg-layer') {
+        if (this.state.connectingWire) {
+          this.cancelConnectingWire();
+        }
         if (!e.shiftKey) {
           this.clearSelection();
         }
@@ -454,12 +457,49 @@ export const CedarSimulator = {
       }
     });
 
-    // Wire drawing & marquee mousemove
+    // Wire drawing, wire tap hover & marquee mousemove
     $(document).on('mousemove', (e) => {
       // Wire drawing
       if (this.state.connectingWire) {
         const point = this.getCanvasPoint(e.pageX, e.pageY);
-        this.renderTemporaryWire(this.state.connectingWire.startX, this.state.connectingWire.startY, point.x, point.y);
+        const cw = this.state.connectingWire;
+
+        if (cw.mode === 'from-target') {
+          const hoverTap = this.findWireTapNearPoint(point.x, point.y, 14);
+          if (hoverTap && hoverTap.wire.fromComp !== cw.toComp) {
+            this.showWireHoverDot(hoverTap.x, hoverTap.y, Boolean(hoverTap.wire.value));
+            this.renderTemporaryWire(cw.startX, cw.startY, hoverTap.x, hoverTap.y, {
+              reverseFromTarget: true,
+              tapOrientation: hoverTap.orientation
+            });
+          } else {
+            this.hideWireHoverDot();
+            this.renderTemporaryWire(cw.startX, cw.startY, point.x, point.y, {
+              reverseFromTarget: true
+            });
+          }
+        } else {
+          this.hideWireHoverDot();
+          this.renderTemporaryWire(cw.startX, cw.startY, point.x, point.y, {
+            tapType: cw.tapType,
+            tapOrientation: cw.tapOrientation
+          });
+        }
+      } else {
+        // Show junction preview dot when hovering over any existing wire
+        const wireTarget = e.target && e.target.closest ? e.target.closest('.cedar-wire-hit, .cedar-wire-path') : null;
+        if (wireTarget && wireTarget.id !== 'temp-wire-path') {
+          const wireId = wireTarget.dataset.wireId || wireTarget.id;
+          const point = this.getCanvasPoint(e.pageX, e.pageY);
+          const hoverTap = this.findWireTapNearPoint(point.x, point.y, 16, wireId);
+          if (hoverTap) {
+            this.showWireHoverDot(hoverTap.x, hoverTap.y, Boolean(hoverTap.wire.value));
+          } else {
+            this.hideWireHoverDot();
+          }
+        } else {
+          this.hideWireHoverDot();
+        }
       }
 
       // Marquee selection
@@ -525,6 +565,38 @@ export const CedarSimulator = {
         if ($marquee) {
           $marquee.remove();
           $marquee = null;
+        }
+      }
+
+      if (this.state.connectingWire && this.state.connectingWire.justStartedOnMouseDown) {
+        const origin = this.state.connectingWire.dragOriginPage || { x: e.pageX, y: e.pageY };
+        const dist = Math.hypot(e.pageX - origin.x, e.pageY - origin.y);
+        if (dist <= 8) {
+          // Simple click: stay in click-to-complete wiring mode
+          this.state.connectingWire.justStartedOnMouseDown = false;
+        } else {
+          // Drag-to-connect: complete if released over a valid target pin or wire
+          const pinEl = e.target && e.target.closest ? e.target.closest('.pin-terminal') : null;
+          if (pinEl) {
+            const compEl = pinEl.closest('.circuit-placed-comp');
+            const targetCompId = compEl ? compEl.id : null;
+            const targetPinId = $(pinEl).data('pin');
+            if (targetCompId && targetPinId) {
+              this.handlePinInteraction(targetCompId, targetPinId, $(pinEl), e);
+            } else {
+              this.cancelConnectingWire();
+            }
+          } else if (this.state.connectingWire.mode === 'from-target') {
+            const point = this.getCanvasPoint(e.pageX, e.pageY);
+            const tap = this.findWireTapNearPoint(point.x, point.y, 16);
+            if (tap && tap.wire.fromComp !== this.state.connectingWire.toComp) {
+              this.completeConnectionToWireTap(tap);
+            } else {
+              this.cancelConnectingWire();
+            }
+          } else {
+            this.cancelConnectingWire();
+          }
         }
       }
     });
@@ -657,6 +729,7 @@ export const CedarSimulator = {
     // So the position is calculated here: pointer movement / zoom (+ canvas auto-scroll),
     // then snapped to the 10px grid and kept inside the canvas, and written to ui.position.
     $el.draggable({
+      cancel: '.pin-terminal, .ui-resizable-handle',
       start: (e, ui) => {
         if (!e.shiftKey && !this.state.selectedComponentIds.has(comp.id)) {
           this.selectComponent(comp.id, false);
@@ -771,6 +844,9 @@ export const CedarSimulator = {
     // Component Click Selection / Toggle (Shift-click toggles multi-selection)
     $el.on('click', (e) => {
       e.stopPropagation();
+      if (this.state.connectingWire) {
+        this.cancelConnectingWire();
+      }
       this.selectComponent(comp.id, e.shiftKey);
 
       // If switch clicked and NOT shift-click, toggle its state
@@ -782,122 +858,945 @@ export const CedarSimulator = {
       }
     });
 
-    // Wire connection terminal clicks
-    $el.find('.pin-terminal').on('click', (e) => {
-      e.stopPropagation();
-      const pinId = $(e.currentTarget).data('pin');
-      this.handlePinClick(comp.id, pinId, $(e.currentTarget));
-    });
+    // Wire connection terminal events
+    this.bindComponentPinEvents($el, comp);
+  },
+
+  bindComponentPinEvents($el, comp) {
+    $el.find('.pin-terminal')
+      .off('mousedown click')
+      .on('mousedown', (e) => {
+        if (e.button !== 0) return;
+        e.stopPropagation();
+        e.preventDefault();
+        const pinId = $(e.currentTarget).data('pin');
+        this.handlePinInteraction(comp.id, pinId, $(e.currentTarget), e);
+      })
+      .on('click', (e) => {
+        e.stopPropagation();
+      });
+  },
+
+  getPinCenterFromElement($pin) {
+    const wsEl = document.getElementById('circuit-canvas-workspace');
+    if (!wsEl || !$pin || $pin.length === 0) return null;
+    const wsRect = wsEl.getBoundingClientRect();
+    const pinRect = $pin[0].getBoundingClientRect();
+    const cx = (pinRect.left + pinRect.right) / 2;
+    const cy = (pinRect.top + pinRect.bottom) / 2;
+    return {
+      x: (cx - wsRect.left) / this.state.zoom,
+      y: (cy - wsRect.top) / this.state.zoom
+    };
   },
 
   /**
-   * Handle connecting wires between output and input pins
+   * Handle connecting wires from output pins, existing wires, or already-connected input pins
    */
-  handlePinClick(compId, pinId, $pinEl) {
+  handlePinInteraction(compId, pinId, $pinEl, e = null) {
     const isOut = pinId.startsWith('out');
     const isIn = pinId.startsWith('in');
+    const pinCoords = this.getPinCenterFromElement($pinEl) || this.getPinAbsoluteCoords(compId, pinId);
+    if (!pinCoords) return;
 
-    const canvasOffset = $('#circuit-canvas-workspace').offset();
-    const pinOffset = $pinEl.offset();
-    const pinX = (pinOffset.left - canvasOffset.left) / this.state.zoom + 3.5;
-    const pinY = (pinOffset.top - canvasOffset.top) / this.state.zoom + 3.5;
+    const pinX = pinCoords.x;
+    const pinY = pinCoords.y;
+    const existingIncomingWire = isIn
+      ? this.state.wires.find(w => w.toComp === compId && w.toPin === pinId)
+      : null;
 
     if (!this.state.connectingWire) {
-      // Start wire from Output Pin
       if (isOut) {
+        // Start from output pin
         this.state.connectingWire = {
+          mode: 'from-source',
+          tapType: null,
           fromComp: compId,
           fromPin: pinId,
           startX: pinX,
-          startY: pinY
+          startY: pinY,
+          dragOriginPage: e ? { x: e.pageX, y: e.pageY } : null,
+          justStartedOnMouseDown: Boolean(e && e.type === 'mousedown')
         };
         UIEngine.showToast('Click an input pin to complete connection', 'info');
-      } else {
-        UIEngine.showToast('Start connection from an output terminal (green dot)', 'warning');
+      } else if (isIn && existingIncomingWire) {
+        // Branch directly from an already-connected input pin (connection sorting/shorting)
+        this.state.connectingWire = {
+          mode: 'from-source',
+          tapType: 'input',
+          tapComp: compId,
+          tapPin: pinId,
+          fromComp: existingIncomingWire.fromComp,
+          fromPin: existingIncomingWire.fromPin,
+          startX: pinX,
+          startY: pinY,
+          dragOriginPage: e ? { x: e.pageX, y: e.pageY } : null,
+          justStartedOnMouseDown: Boolean(e && e.type === 'mousedown')
+        };
+        UIEngine.showToast('Branching from input pin — click another input pin to connect', 'info');
+      } else if (isIn) {
+        // Reverse start: click unconnected input pin, then click output pin, wire, or connected input pin
+        this.state.connectingWire = {
+          mode: 'from-target',
+          toComp: compId,
+          toPin: pinId,
+          startX: pinX,
+          startY: pinY,
+          dragOriginPage: e ? { x: e.pageX, y: e.pageY } : null,
+          justStartedOnMouseDown: Boolean(e && e.type === 'mousedown')
+        };
+        UIEngine.showToast('Click an output pin, existing wire, or connected input pin', 'info');
       }
-    } else {
-      // Complete wire connection at Input Pin
-      if (isIn && compId !== this.state.connectingWire.fromComp) {
-        // Prevent duplicate input connection
-        const exists = this.state.wires.some(w => w.toComp === compId && w.toPin === pinId);
-        if (!exists) {
-          const wireId = `wire-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-          const wire = {
-            id: wireId,
-            fromComp: this.state.connectingWire.fromComp,
-            fromPin: this.state.connectingWire.fromPin,
-            toComp: compId,
-            toPin: pinId,
-            value: 0
-          };
-          this.state.wires.push(wire);
+      return;
+    }
+
+    const cw = this.state.connectingWire;
+
+    if (cw.mode === 'from-source') {
+      if (isIn) {
+        if (compId === cw.fromComp) {
+          UIEngine.showToast('Cannot connect a component output to its own input', 'warning');
           this.cancelConnectingWire();
-          this.renderWires();
-          this.evaluateCircuit();
-          this.pushHistoryState();
-          UIEngine.showToast('Wire connected', 'success');
-        } else {
+          return;
+        }
+        if (cw.tapType === 'input' && compId === cw.tapComp && pinId === cw.tapPin) {
+          this.cancelConnectingWire();
+          return;
+        }
+        if (existingIncomingWire) {
           UIEngine.showToast('Input pin already has an active connection', 'warning');
           this.cancelConnectingWire();
+          return;
         }
+
+        const wireSpec = {
+          fromComp: cw.fromComp,
+          fromPin: cw.fromPin,
+          toComp: compId,
+          toPin: pinId
+        };
+        if (cw.tapType === 'wire') {
+          wireSpec.tapType = 'wire';
+          wireSpec.tapWireId = cw.tapWireId;
+          wireSpec.tapSegIndex = cw.tapSegIndex;
+          wireSpec.tapRatio = cw.tapRatio;
+        } else if (cw.tapType === 'input') {
+          wireSpec.tapType = 'input';
+          wireSpec.tapComp = cw.tapComp;
+          wireSpec.tapPin = cw.tapPin;
+        }
+        this.createWireConnection(wireSpec);
       } else {
+        this.cancelConnectingWire();
+      }
+    } else if (cw.mode === 'from-target') {
+      if (isOut) {
+        if (compId === cw.toComp) {
+          UIEngine.showToast('Cannot connect a component output to its own input', 'warning');
+          this.cancelConnectingWire();
+          return;
+        }
+        this.createWireConnection({
+          fromComp: compId,
+          fromPin: pinId,
+          toComp: cw.toComp,
+          toPin: cw.toPin
+        });
+      } else if (isIn && existingIncomingWire) {
+        if (existingIncomingWire.fromComp === cw.toComp) {
+          UIEngine.showToast('Cannot connect a component output to its own input', 'warning');
+          this.cancelConnectingWire();
+          return;
+        }
+        if (compId === cw.toComp && pinId === cw.toPin) {
+          this.cancelConnectingWire();
+          return;
+        }
+        this.createWireConnection({
+          fromComp: existingIncomingWire.fromComp,
+          fromPin: existingIncomingWire.fromPin,
+          tapType: 'input',
+          tapComp: compId,
+          tapPin: pinId,
+          toComp: cw.toComp,
+          toPin: cw.toPin
+        });
+      } else {
+        if (isIn && !existingIncomingWire && !(compId === cw.toComp && pinId === cw.toPin)) {
+          UIEngine.showToast('Target input pin has no signal yet — click an output pin or connected wire', 'warning');
+        }
         this.cancelConnectingWire();
       }
     }
   },
 
+  handleWireMouseDown(wireId, e) {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+
+    const point = this.getCanvasPoint(e.pageX, e.pageY);
+    const tap = this.findWireTapNearPoint(point.x, point.y, 24, wireId);
+
+    if (this.state.connectingWire) {
+      const cw = this.state.connectingWire;
+      if (cw.mode === 'from-target' && tap) {
+        this.completeConnectionToWireTap(tap);
+      } else {
+        this.cancelConnectingWire();
+      }
+      return;
+    }
+
+    // Select wire (Shift+Click toggles multi-select without starting branch wire)
+    this.selectWire(wireId, e.shiftKey);
+
+    if (!e.shiftKey && tap) {
+      this.state.connectingWire = {
+        mode: 'from-source',
+        tapType: 'wire',
+        tapWireId: tap.wire.id,
+        tapSegIndex: tap.segIndex,
+        tapRatio: tap.ratio,
+        tapOrientation: tap.orientation,
+        fromComp: tap.wire.fromComp,
+        fromPin: tap.wire.fromPin,
+        startX: tap.x,
+        startY: tap.y,
+        dragOriginPage: { x: e.pageX, y: e.pageY },
+        justStartedOnMouseDown: true
+      };
+      UIEngine.showToast('Click an input pin to connect from wire (or press Delete)', 'info');
+    }
+  },
+
+  completeConnectionToWireTap(tap) {
+    const cw = this.state.connectingWire;
+    if (!cw || cw.mode !== 'from-target' || !tap) {
+      this.cancelConnectingWire();
+      return;
+    }
+    if (tap.wire.fromComp === cw.toComp) {
+      UIEngine.showToast('Cannot connect a component output back to its own input', 'warning');
+      this.cancelConnectingWire();
+      return;
+    }
+    this.createWireConnection({
+      fromComp: tap.wire.fromComp,
+      fromPin: tap.wire.fromPin,
+      tapType: 'wire',
+      tapWireId: tap.wire.id,
+      tapSegIndex: tap.segIndex,
+      tapRatio: tap.ratio,
+      toComp: cw.toComp,
+      toPin: cw.toPin
+    });
+  },
+
+  createWireConnection(wireSpec) {
+    const exists = this.state.wires.some(w => w.toComp === wireSpec.toComp && w.toPin === wireSpec.toPin);
+    if (exists) {
+      UIEngine.showToast('Input pin already has an active connection', 'warning');
+      this.cancelConnectingWire();
+      return;
+    }
+
+    const wireId = `wire-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const wire = {
+      id: wireId,
+      fromComp: wireSpec.fromComp,
+      fromPin: wireSpec.fromPin,
+      toComp: wireSpec.toComp,
+      toPin: wireSpec.toPin,
+      value: 0
+    };
+    if (wireSpec.tapType === 'wire' && wireSpec.tapWireId) {
+      wire.tapType = 'wire';
+      wire.tapWireId = wireSpec.tapWireId;
+      wire.tapSegIndex = wireSpec.tapSegIndex ?? 0;
+      wire.tapRatio = wireSpec.tapRatio ?? 0.5;
+    } else if (wireSpec.tapType === 'input' && wireSpec.tapComp && wireSpec.tapPin) {
+      wire.tapType = 'input';
+      wire.tapComp = wireSpec.tapComp;
+      wire.tapPin = wireSpec.tapPin;
+    }
+
+    this.state.wires.push(wire);
+    this.cancelConnectingWire();
+    this.renderWires();
+    this.evaluateCircuit();
+    this.pushHistoryState();
+    UIEngine.showToast('Wire connected', 'success');
+  },
+
   cancelConnectingWire() {
     this.state.connectingWire = null;
     $('#temp-wire-path').remove();
+    this.hideWireHoverDot();
   },
 
-  renderTemporaryWire(x1, y1, x2, y2) {
+  showWireHoverDot(x, y, isHigh = false) {
+    const $svg = $('#wires-svg-layer');
+    if ($svg.length === 0) return;
+    let dot = document.getElementById('wire-hover-dot');
+    if (!dot) {
+      dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      dot.setAttribute('id', 'wire-hover-dot');
+      dot.setAttribute('r', '5');
+      dot.setAttribute('stroke', '#ffffff');
+      dot.setAttribute('stroke-width', '1.5');
+      $svg.append(dot);
+    }
+    dot.setAttribute('cx', String(x));
+    dot.setAttribute('cy', String(y));
+    dot.setAttribute('fill', isHigh ? '#00ff66' : '#38bdf8');
+    dot.style.display = '';
+    // Keep hover dot above wires
+    $svg[0].appendChild(dot);
+  },
+
+  hideWireHoverDot() {
+    const dot = document.getElementById('wire-hover-dot');
+    if (dot) dot.style.display = 'none';
+  },
+
+  findWireTapNearPoint(px, py, maxDist = 14, preferredWireId = null) {
+    if (!this._renderedWirePoints || this._renderedWirePoints.size === 0) return null;
+
+    let best = null;
+    let bestDist = maxDist;
+
+    const inspectWire = (wire) => {
+      const pts = this._renderedWirePoints.get(wire.id);
+      if (!pts || pts.length < 2) return;
+
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i];
+        const b = pts[i + 1];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq < 1) continue;
+
+        let t = ((px - a.x) * dx + (py - a.y) * dy) / lenSq;
+        t = Math.max(0, Math.min(1, t));
+
+        // Keep tap slightly away from exact corner vertices when segment is long enough
+        const len = Math.sqrt(lenSq);
+        if (len > 16) {
+          const margin = 6 / len;
+          t = Math.max(margin, Math.min(1 - margin, t));
+        }
+
+        let projX = a.x + dx * t;
+        let projY = a.y + dy * t;
+        const isHorizontal = Math.abs(dy) <= Math.abs(dx);
+
+        if (this.state.snapGrid && len > 20) {
+          if (isHorizontal) {
+            const minX = Math.min(a.x, b.x) + 6;
+            const maxX = Math.max(a.x, b.x) - 6;
+            projX = Math.max(minX, Math.min(maxX, Math.round(projX / 10) * 10));
+            t = (projX - a.x) / dx;
+          } else {
+            const minY = Math.min(a.y, b.y) + 6;
+            const maxY = Math.max(a.y, b.y) - 6;
+            projY = Math.max(minY, Math.min(maxY, Math.round(projY / 10) * 10));
+            t = (projY - a.y) / dy;
+          }
+        }
+
+        const dist = Math.hypot(px - projX, py - projY);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = {
+            wire,
+            segIndex: i,
+            ratio: Math.max(0, Math.min(1, t)),
+            x: projX,
+            y: projY,
+            orientation: isHorizontal ? 'horizontal' : 'vertical'
+          };
+        }
+      }
+    };
+
+    if (preferredWireId) {
+      const prefWire = this.state.wires.find(w => w.id === preferredWireId);
+      if (prefWire) inspectWire(prefWire);
+      if (best) return best;
+    }
+
+    for (const wire of this.state.wires) {
+      inspectWire(wire);
+    }
+
+    return best;
+  },
+
+  renderTemporaryWire(x1, y1, x2, y2, options = {}) {
     let $svg = $('#wires-svg-layer');
     if ($svg.length === 0) return;
 
     let $temp = $('#temp-wire-path');
     if ($temp.length === 0) {
-      $svg.append('<path id="temp-wire-path" class="cedar-wire-path temp" stroke="#00e5ff" stroke-width="2.5" stroke-dasharray="4,4" fill="none" />');
+      $svg.append('<path id="temp-wire-path" class="cedar-wire-path temp" stroke="#00e5ff" stroke-width="2.5" stroke-dasharray="5,4" stroke-linejoin="round" fill="none" />');
       $temp = $('#temp-wire-path');
     }
 
-    const pathD = this.calculateWirePath(x1, y1, x2, y2);
-    $temp.attr('d', pathD);
+    let pts;
+    if (options.reverseFromTarget) {
+      // Starting from target input pin (x1,y1) toward source (x2,y2)
+      if (options.tapOrientation === 'horizontal') {
+        pts = this.buildWireTapPoints(x2, y2, x1, y1, 'horizontal').reverse();
+      } else if (options.tapOrientation === 'vertical') {
+        pts = this.buildWireTapPoints(x2, y2, x1, y1, 'vertical').reverse();
+      } else {
+        pts = this.buildStandardOrthogonalPoints(x2, y2, x1, y1).reverse();
+      }
+    } else if (options.tapType === 'wire') {
+      pts = this.buildWireTapPoints(x1, y1, x2, y2, options.tapOrientation || 'horizontal');
+    } else if (options.tapType === 'input') {
+      pts = this.buildInputTapPoints(x1, y1, x2, y2, null);
+    } else {
+      pts = this.buildStandardOrthogonalPoints(x1, y1, x2, y2);
+    }
+
+    $temp.attr('d', this.pointsToSvgPath(pts));
+    $svg[0].appendChild($temp[0]);
+  },
+
+  sortWiresTopologically(wires) {
+    const wireMap = new Map(wires.map(w => [w.id, w]));
+    const visited = new Set();
+    const visiting = new Set();
+    const sorted = [];
+
+    const visit = (wire) => {
+      if (!wire || visited.has(wire.id)) return;
+      if (visiting.has(wire.id)) {
+        // Cycle guard
+        visited.add(wire.id);
+        sorted.push(wire);
+        return;
+      }
+      visiting.add(wire.id);
+      if (wire.tapType === 'wire' && wire.tapWireId && wireMap.has(wire.tapWireId)) {
+        visit(wireMap.get(wire.tapWireId));
+      }
+      visiting.delete(wire.id);
+      visited.add(wire.id);
+      sorted.push(wire);
+    };
+
+    // Process direct & input-tap wires first, then wire-tapped wires
+    wires.forEach(w => { if (w.tapType !== 'wire') visit(w); });
+    wires.forEach(w => visit(w));
+    return sorted;
+  },
+
+  pointsToSvgPath(points) {
+    if (!points || points.length === 0) return '';
+    const cleaned = [];
+    for (const p of points) {
+      const rx = Math.round(p.x * 100) / 100;
+      const ry = Math.round(p.y * 100) / 100;
+      if (cleaned.length === 0 || Math.hypot(rx - cleaned[cleaned.length - 1].x, ry - cleaned[cleaned.length - 1].y) > 0.25) {
+        cleaned.push({ x: rx, y: ry });
+      }
+    }
+    if (cleaned.length === 1) {
+      return `M ${cleaned[0].x},${cleaned[0].y}`;
+    }
+    return cleaned.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x},${p.y}`).join(' ');
+  },
+
+  snapCoord(val) {
+    return this.state.snapGrid ? Math.round(val / 10) * 10 : Math.round(val);
   },
 
   /**
-   * Render all SVG wires on the canvas
+   * Standard 90-degree Manhattan path from an output pin (x1,y1) to an input pin (x2,y2)
+   */
+  buildStandardOrthogonalPoints(x1, y1, x2, y2, opts = {}) {
+    const fromComp = opts.fromComp;
+    const toComp = opts.toComp;
+
+    if (x2 >= x1 + 2 || (x2 > x1 && Math.abs(y1 - y2) < 1.5)) {
+      const gap = x2 - x1;
+      const localStub = Math.min(16, Math.max(1, gap * 0.25));
+      let turnX = opts.preferredTurnX !== undefined ? opts.preferredTurnX : this.snapCoord((x1 + x2) / 2);
+      const minX = x1 + localStub;
+      const maxX = Math.max(minX, x2 - localStub);
+      if (turnX < minX || turnX > maxX) {
+        turnX = Math.round(((x1 + x2) / 2) * 100) / 100;
+      }
+
+      return [
+        { x: x1, y: y1 },
+        { x: turnX, y: y1 },
+        { x: turnX, y: y2 },
+        { x: x2, y: y2 }
+      ];
+    }
+
+    // Backward or vertically stacked connection: 5-segment orthogonal C/S-loop avoiding gate bodies
+    const backStub = 12;
+    const exitX = x1 + backStub + (opts.exitOffset || 0);
+    const entryX = x2 - backStub - (opts.entryOffset || 0);
+
+    const topA = fromComp ? fromComp.y : y1 - 24;
+    const botA = fromComp ? fromComp.y + (fromComp.height || 48) : y1 + 24;
+    const topB = toComp ? toComp.y : y2 - 24;
+    const botB = toComp ? toComp.y + (toComp.height || 48) : y2 + 24;
+
+    let midY;
+    if (opts.preferredMidY !== undefined) {
+      midY = opts.preferredMidY;
+    } else if (botB <= topA + 6) {
+      midY = this.snapCoord((botB + topA) / 2);
+    } else if (botA <= topB + 6) {
+      midY = this.snapCoord((botA + topB) / 2);
+    } else if (Math.abs(y2 - y1) >= 48) {
+      midY = this.snapCoord((y1 + y2) / 2);
+    } else {
+      const aboveY = this.snapCoord(Math.min(topA, topB) - 18);
+      const belowY = this.snapCoord(Math.max(botA, botB) + 18);
+      midY = aboveY >= 12 ? aboveY : belowY;
+    }
+
+    return [
+      { x: x1, y: y1 },
+      { x: exitX, y: y1 },
+      { x: exitX, y: midY },
+      { x: entryX, y: midY },
+      { x: entryX, y: y2 },
+      { x: x2, y: y2 }
+    ];
+  },
+
+  /**
+   * 90-degree path branching off a tap point (tx, ty) on an existing wire segment
+   */
+  buildWireTapPoints(tx, ty, x2, y2, parentOrientation = 'horizontal', toComp = null) {
+    const stub = 12;
+
+    if (parentOrientation === 'horizontal') {
+      // Leave horizontal wire vertically (90-degree T-junction)
+      if (x2 >= tx + 2) {
+        if (Math.abs(ty - y2) < 1.5) {
+          return [{ x: tx, y: ty }, { x: x2, y: y2 }];
+        }
+        return [
+          { x: tx, y: ty },
+          { x: tx, y: y2 },
+          { x: x2, y: y2 }
+        ];
+      }
+
+      // Target input pin is to the left of tap X
+      const entryX = x2 - stub;
+      const topB = toComp ? toComp.y : y2 - 24;
+      const botB = toComp ? toComp.y + (toComp.height || 48) : y2 + 24;
+      let midY;
+      if (botB <= ty - 4 || topB >= ty + 4 || Math.abs(y2 - ty) >= 40) {
+        midY = this.snapCoord((ty + y2) / 2);
+      } else {
+        const aboveY = this.snapCoord(Math.min(topB, ty) - 18);
+        const belowY = this.snapCoord(Math.max(botB, ty) + 18);
+        midY = aboveY >= 12 ? aboveY : belowY;
+      }
+
+      return [
+        { x: tx, y: ty },
+        { x: tx, y: midY },
+        { x: entryX, y: midY },
+        { x: entryX, y: y2 },
+        { x: x2, y: y2 }
+      ];
+    }
+
+    // Leave vertical wire horizontally (90-degree T-junction)
+    if (x2 >= tx + 2) {
+      if (Math.abs(ty - y2) < 1.5) {
+        return [{ x: tx, y: ty }, { x: x2, y: y2 }];
+      }
+      if (x2 - tx >= 24) {
+        const turnX = Math.max(tx + 8, Math.min(x2 - 8, this.snapCoord((tx + x2) / 2)));
+        return [
+          { x: tx, y: ty },
+          { x: turnX, y: ty },
+          { x: turnX, y: y2 },
+          { x: x2, y: y2 }
+        ];
+      }
+      const turnX = Math.round(((tx + x2) / 2) * 100) / 100;
+      return [
+        { x: tx, y: ty },
+        { x: turnX, y: ty },
+        { x: turnX, y: y2 },
+        { x: x2, y: y2 }
+      ];
+    }
+
+    // Target is to the left of vertical wire
+    const exitX = tx - stub;
+    const entryX = x2 - stub;
+    const topB = toComp ? toComp.y : y2 - 24;
+    const botB = toComp ? toComp.y + (toComp.height || 48) : y2 + 24;
+    let midY;
+    if (botB <= ty - 4 || topB >= ty + 4 || Math.abs(y2 - ty) >= 40) {
+      midY = this.snapCoord((ty + y2) / 2);
+    } else {
+      const aboveY = this.snapCoord(Math.min(topB, ty) - 18);
+      const belowY = this.snapCoord(Math.max(botB, ty) + 18);
+      midY = aboveY >= 12 ? aboveY : belowY;
+    }
+
+    return [
+      { x: tx, y: ty },
+      { x: exitX, y: ty },
+      { x: exitX, y: midY },
+      { x: entryX, y: midY },
+      { x: entryX, y: y2 },
+      { x: x2, y: y2 }
+    ];
+  },
+
+  /**
+   * 90-degree path branching off an already-connected input pin (x1, y1) of tapComp
+   */
+  buildInputTapPoints(x1, y1, x2, y2, tapComp = null, tapPin = null) {
+    const stub = 14;
+    const compTop = tapComp ? tapComp.y : y1 - 24;
+    const compBot = tapComp ? tapComp.y + (tapComp.height || 48) : y1 + 24;
+    const compRight = tapComp ? tapComp.x + (tapComp.width || 90) : x1 + 90;
+
+    // Check if going straight vertically along x1 would cross sibling input pins on tapComp
+    let crossesSiblingPin = false;
+    if (tapComp && tapPin && (tapComp.inputs || 1) > 1) {
+      const pinIdx = parseInt(String(tapPin).replace('in-', ''), 10);
+      if (!Number.isNaN(pinIdx)) {
+        if (y2 < y1 && pinIdx > 0) crossesSiblingPin = true;
+        if (y2 > y1 && pinIdx < (tapComp.inputs - 1)) crossesSiblingPin = true;
+      }
+    }
+
+    const exitX = crossesSiblingPin ? x1 - 12 : x1;
+
+    if (x2 >= x1 - 4) {
+      const yClearsTapComp = y2 < compTop - 8 || y2 > compBot + 8;
+      if (yClearsTapComp) {
+        if (exitX === x1 && x2 >= x1 + 8) {
+          return [
+            { x: x1, y: y1 },
+            { x: x1, y: y2 },
+            { x: x2, y: y2 }
+          ];
+        }
+        const safeExitX = exitX === x1 ? x1 - 12 : exitX;
+        return [
+          { x: x1, y: y1 },
+          { x: safeExitX, y: y1 },
+          { x: safeExitX, y: y2 },
+          { x: x2, y: y2 }
+        ];
+      }
+
+      // Target Y is inside tapComp's height band -> route cleanly above or below tapComp
+      const centerY = (compTop + compBot) / 2;
+      const clearY = y1 <= centerY ? this.snapCoord(compTop - 16) : this.snapCoord(compBot + 16);
+      const safeClearY = clearY >= 10 ? clearY : this.snapCoord(compBot + 16);
+      const entryX = x2 >= compRight + 20 ? this.snapCoord((compRight + x2) / 2) : x2 - stub;
+      const safeExitX = exitX === x1 ? x1 - 12 : exitX;
+
+      return [
+        { x: x1, y: y1 },
+        { x: safeExitX, y: y1 },
+        { x: safeExitX, y: safeClearY },
+        { x: entryX, y: safeClearY },
+        { x: entryX, y: y2 },
+        { x: x2, y: y2 }
+      ];
+    }
+
+    // Target is to the left of tapComp
+    const leftStep = x1 - 12;
+    const entryX = x2 - stub;
+    const midY = Math.abs(y2 - y1) >= 40
+      ? this.snapCoord((y1 + y2) / 2)
+      : (compTop - 18 >= 12 ? this.snapCoord(compTop - 18) : this.snapCoord(compBot + 18));
+
+    return [
+      { x: x1, y: y1 },
+      { x: leftStep, y: y1 },
+      { x: leftStep, y: midY },
+      { x: entryX, y: midY },
+      { x: entryX, y: y2 },
+      { x: x2, y: y2 }
+    ];
+  },
+
+  /**
+   * Compute sorted 90-degree wire polylines and junction dots for all wires
+   */
+  computeAllWireLayouts() {
+    const wireOrder = this.sortWiresTopologically(this.state.wires);
+    const wirePointsMap = new Map();
+    const junctions = [];
+
+    // Resolve coordinates for every wire first
+    const wireCoords = new Map();
+    for (const wire of wireOrder) {
+      const fromPos = this.getPinAbsoluteCoords(wire.fromComp, wire.fromPin);
+      const toPos = this.getPinAbsoluteCoords(wire.toComp, wire.toPin);
+      if (fromPos && toPos) {
+        wireCoords.set(wire.id, { fromPos, toPos });
+      }
+    }
+
+    // Group direct output-pin wires by source pin to sort parallel fan-out tracks cleanly
+    const directFanoutGroups = new Map();
+    for (const wire of wireOrder) {
+      if (wire.tapType) continue;
+      const coords = wireCoords.get(wire.id);
+      if (!coords) continue;
+      const key = `${wire.fromComp}::${wire.fromPin}`;
+      if (!directFanoutGroups.has(key)) directFanoutGroups.set(key, []);
+      directFanoutGroups.get(key).push({ wire, ...coords });
+    }
+
+    const assignedTurnX = new Map();
+    const assignedLoopOffset = new Map();
+    const usedVerticals = []; // { x, yMin, yMax, netKey }
+
+    const isVerticalFree = (x, yMin, yMax, netKey) => {
+      for (const seg of usedVerticals) {
+        if (seg.netKey === netKey) continue;
+        if (Math.abs(seg.x - x) < 6 && !(yMax < seg.yMin + 2 || yMin > seg.yMax - 2)) {
+          return false;
+        }
+      }
+      return true;
+    };
+
+    const pickClearVerticalX = (desiredX, minX, maxX, y1, y2, netKey) => {
+      const yMin = Math.min(y1, y2);
+      const yMax = Math.max(y1, y2);
+      if (Math.abs(yMax - yMin) < 2) return desiredX;
+
+      const clampedDesired = Math.max(minX, Math.min(maxX, desiredX));
+      const offsets = [0, 8, -8, 16, -16, 24, -24, 34, -34, 46, -46, 60, -60];
+      for (const off of offsets) {
+        const cand = clampedDesired + off;
+        if (cand >= minX && cand <= maxX && isVerticalFree(cand, yMin, yMax, netKey)) {
+          usedVerticals.push({ x: cand, yMin, yMax, netKey });
+          return cand;
+        }
+      }
+      usedVerticals.push({ x: clampedDesired, yMin, yMax, netKey });
+      return clampedDesired;
+    };
+
+    // Sort fan-out lanes per output pin so branches never cross or overlap
+    for (const [netKey, group] of directFanoutGroups.entries()) {
+      const forward = group.filter(item => item.toPos.x >= item.fromPos.x + 2);
+      const backward = group.filter(item => item.toPos.x < item.fromPos.x + 2);
+
+      const up = forward
+        .filter(item => item.toPos.y < item.fromPos.y - 1.5)
+        .sort((a, b) => a.toPos.y - b.toPos.y); // highest target turns earliest
+      const down = forward
+        .filter(item => item.toPos.y > item.fromPos.y + 1.5)
+        .sort((a, b) => b.toPos.y - a.toPos.y); // lowest target turns earliest
+      const flat = forward.filter(item => Math.abs(item.toPos.y - item.fromPos.y) <= 1.5);
+
+      const assignLane = (list) => {
+        const n = list.length;
+        list.forEach((item, idx) => {
+          const { fromPos, toPos } = item;
+          const gap = toPos.x - fromPos.x;
+          const localStub = Math.min(16, Math.max(1, gap * 0.25));
+          const minX = fromPos.x + localStub;
+          const maxX = Math.max(minX, toPos.x - localStub);
+          const baseMid = gap >= 20 ? this.snapCoord((fromPos.x + toPos.x) / 2) : Math.round((fromPos.x + toPos.x) / 2);
+          const spacing = Math.min(12, Math.max(4, (maxX - minX) / Math.max(1, n)));
+          const offset = n > 1 ? (idx - (n - 1) / 2) * spacing : 0;
+          const turnX = pickClearVerticalX(Math.round(baseMid + offset), minX, maxX, fromPos.y, toPos.y, netKey);
+          assignedTurnX.set(item.wire.id, turnX);
+        });
+      };
+
+      assignLane(up);
+      assignLane(down);
+      flat.forEach(item => {
+        const { fromPos, toPos } = item;
+        const gap = toPos.x - fromPos.x;
+        const localStub = Math.min(16, Math.max(1, gap * 0.25));
+        const minX = fromPos.x + localStub;
+        const maxX = Math.max(minX, toPos.x - localStub);
+        const baseMid = gap >= 20 ? this.snapCoord((fromPos.x + toPos.x) / 2) : Math.round((fromPos.x + toPos.x) / 2);
+        assignedTurnX.set(item.wire.id, Math.max(minX, Math.min(maxX, baseMid)));
+      });
+
+      backward.forEach((item, idx) => {
+        assignedLoopOffset.set(item.wire.id, idx * 10);
+      });
+    }
+
+    // Build polylines in topological order
+    for (const wire of wireOrder) {
+      const coords = wireCoords.get(wire.id);
+      if (!coords) continue;
+      const { fromPos, toPos } = coords;
+      const toComp = this.state.components.find(c => c.id === wire.toComp);
+      const fromComp = this.state.components.find(c => c.id === wire.fromComp);
+
+      let pts = null;
+
+      if (wire.tapType === 'wire' && wire.tapWireId && wirePointsMap.has(wire.tapWireId)) {
+        const parentPts = wirePointsMap.get(wire.tapWireId);
+        if (parentPts && parentPts.length >= 2) {
+          const segIdx = Math.max(0, Math.min(wire.tapSegIndex ?? 0, parentPts.length - 2));
+          const pA = parentPts[segIdx];
+          const pB = parentPts[segIdx + 1];
+          const t = Math.max(0, Math.min(1, wire.tapRatio ?? 0.5));
+          const tx = pA.x + (pB.x - pA.x) * t;
+          const ty = pA.y + (pB.y - pA.y) * t;
+          const parentOrientation = Math.abs(pB.y - pA.y) <= Math.abs(pB.x - pA.x) ? 'horizontal' : 'vertical';
+
+          pts = this.buildWireTapPoints(tx, ty, toPos.x, toPos.y, parentOrientation, toComp);
+          junctions.push({ x: tx, y: ty, value: wire.value, wireId: wire.id });
+        }
+      } else if (wire.tapType === 'input' && wire.tapComp && wire.tapPin) {
+        const tapPos = this.getPinAbsoluteCoords(wire.tapComp, wire.tapPin);
+        const tapComp = this.state.components.find(c => c.id === wire.tapComp);
+        if (tapPos) {
+          pts = this.buildInputTapPoints(tapPos.x, tapPos.y, toPos.x, toPos.y, tapComp, wire.tapPin);
+          junctions.push({ x: tapPos.x, y: tapPos.y, value: wire.value, wireId: wire.id });
+        }
+      }
+
+      if (!pts) {
+        const loopOff = assignedLoopOffset.get(wire.id) || 0;
+        pts = this.buildStandardOrthogonalPoints(fromPos.x, fromPos.y, toPos.x, toPos.y, {
+          fromComp,
+          toComp,
+          preferredTurnX: assignedTurnX.get(wire.id),
+          exitOffset: loopOff,
+          entryOffset: loopOff
+        });
+      }
+
+      wirePointsMap.set(wire.id, pts);
+    }
+
+    // Detect trunk-split junction dots where multiple direct wires from the same output diverge
+    for (const [, group] of directFanoutGroups.entries()) {
+      if (group.length < 2) continue;
+      const forwardPtsList = group
+        .map(item => ({ wire: item.wire, pts: wirePointsMap.get(item.wire.id), fromPos: item.fromPos }))
+        .filter(item => item.pts && item.pts.length >= 4 && item.pts[1].x > item.fromPos.x + 2);
+
+      if (forwardPtsList.length < 2) continue;
+      const maxTrunkX = Math.max(...forwardPtsList.map(item => item.pts[1].x));
+      for (const item of forwardPtsList) {
+        const turnX = item.pts[1].x;
+        const trunkY = item.pts[0].y;
+        const hasVerticalTurn = Math.abs(item.pts[2].y - item.pts[1].y) > 1.5;
+        if (hasVerticalTurn && turnX < maxTrunkX - 1) {
+          junctions.push({ x: turnX, y: trunkY, value: item.wire.value, wireId: item.wire.id });
+        }
+      }
+    }
+
+    // Deduplicate junction dots at identical positions
+    const uniqueJunctions = [];
+    for (const j of junctions) {
+      const dup = uniqueJunctions.find(u => Math.hypot(u.x - j.x, u.y - j.y) < 2);
+      if (!dup) {
+        uniqueJunctions.push(j);
+      } else if (j.value) {
+        dup.value = j.value;
+      }
+    }
+
+    return { wireOrder, wirePointsMap, junctions: uniqueJunctions };
+  },
+
+  /**
+   * Render all SVG wires and junction dots on the canvas
    */
   renderWires() {
     const $svg = $('#wires-svg-layer');
-    $svg.find('.cedar-wire-path:not(#temp-wire-path)').remove();
+    $svg.find('.cedar-wire-path:not(#temp-wire-path), .cedar-wire-hit, .cedar-wire-junction').remove();
 
-    this.state.wires.forEach(wire => {
-      const fromPos = this.getPinAbsoluteCoords(wire.fromComp, wire.fromPin);
-      const toPos = this.getPinAbsoluteCoords(wire.toComp, wire.toPin);
+    const { wireOrder, wirePointsMap, junctions } = this.computeAllWireLayouts();
+    this._renderedWirePoints = wirePointsMap;
+    this._renderedJunctions = junctions;
 
-      if (fromPos && toPos) {
-        const d = this.calculateWirePath(fromPos.x, fromPos.y, toPos.x, toPos.y);
-        const isHigh = Boolean(wire.value);
-        const isSelected = this.state.selectedWireIds.has(wire.id) || this.state.selectedWireId === wire.id;
+    wireOrder.forEach(wire => {
+      const pts = wirePointsMap.get(wire.id);
+      if (!pts || pts.length < 2) return;
 
-        const pathEl = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        pathEl.setAttribute('id', wire.id);
-        pathEl.setAttribute('d', d);
-        pathEl.setAttribute('class', `cedar-wire-path ${isHigh ? 'wire-high' : 'wire-low'} ${isSelected ? 'selected' : ''}`);
-        pathEl.setAttribute('stroke', isHigh ? '#00c853' : '#64748b');
-        pathEl.setAttribute('stroke-width', isSelected ? '4' : '2.5');
-        pathEl.setAttribute('fill', 'none');
+      const d = this.pointsToSvgPath(pts);
+      const isHigh = Boolean(wire.value);
+      const isSelected = this.state.selectedWireIds.has(wire.id) || this.state.selectedWireId === wire.id;
 
-        // Wire selection (Shift-click toggles multi-selection)
-        pathEl.addEventListener('click', (e) => {
-          e.stopPropagation();
-          this.selectWire(wire.id, e.shiftKey);
-        });
+      // Invisible wide hit area for effortless wire clicking/tapping
+      const hitEl = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      hitEl.setAttribute('d', d);
+      hitEl.setAttribute('data-wire-id', wire.id);
+      hitEl.setAttribute('class', 'cedar-wire-hit');
+      hitEl.setAttribute('stroke', 'transparent');
+      hitEl.setAttribute('stroke-width', '14');
+      hitEl.setAttribute('stroke-linejoin', 'round');
+      hitEl.setAttribute('fill', 'none');
 
-        $svg.append(pathEl);
-      }
+      const pathEl = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      pathEl.setAttribute('id', wire.id);
+      pathEl.setAttribute('d', d);
+      pathEl.setAttribute('class', `cedar-wire-path ${isHigh ? 'wire-high' : 'wire-low'} ${isSelected ? 'selected' : ''}`);
+      pathEl.setAttribute('stroke', isHigh ? '#00c853' : '#64748b');
+      pathEl.setAttribute('stroke-width', isSelected ? '4' : '2.5');
+      pathEl.setAttribute('stroke-linejoin', 'round');
+      pathEl.setAttribute('stroke-linecap', 'round');
+      pathEl.setAttribute('fill', 'none');
+
+      const onMouseEnter = () => pathEl.classList.add('wire-hover');
+      const onMouseLeave = () => pathEl.classList.remove('wire-hover');
+      const onMouseDown = (e) => this.handleWireMouseDown(wire.id, e);
+      const onClick = (e) => e.stopPropagation();
+
+      hitEl.addEventListener('mouseenter', onMouseEnter);
+      hitEl.addEventListener('mouseleave', onMouseLeave);
+      hitEl.addEventListener('mousedown', onMouseDown);
+      hitEl.addEventListener('click', onClick);
+
+      pathEl.addEventListener('mousedown', onMouseDown);
+      pathEl.addEventListener('click', onClick);
+
+      $svg.append(hitEl);
+      $svg.append(pathEl);
     });
+
+    // Render junction dots at wire branches and input-pin taps
+    junctions.forEach(j => {
+      const isHigh = Boolean(j.value);
+      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      dot.setAttribute('cx', String(Math.round(j.x * 100) / 100));
+      dot.setAttribute('cy', String(Math.round(j.y * 100) / 100));
+      dot.setAttribute('r', '4');
+      dot.setAttribute('class', `cedar-wire-junction ${isHigh ? 'wire-high' : 'wire-low'}`);
+      dot.setAttribute('fill', isHigh ? '#00c853' : '#94a3b8');
+      $svg.append(dot);
+    });
+
+    // Keep temp wire and hover dot on top
+    const tempPath = document.getElementById('temp-wire-path');
+    if (tempPath && $svg[0]) $svg[0].appendChild(tempPath);
+    const hoverDot = document.getElementById('wire-hover-dot');
+    if (hoverDot && $svg[0]) $svg[0].appendChild(hoverDot);
   },
 
   updateWiresForComponent(compId) {
@@ -912,18 +1811,11 @@ export const CedarSimulator = {
     const $pin = $el.find(`[data-pin="${pinId}"]`);
     if ($pin.length === 0) return null;
 
-    const canvasOffset = $('#circuit-canvas-workspace').offset();
-    const pinOffset = $pin.offset();
-    return {
-      x: (pinOffset.left - canvasOffset.left) / this.state.zoom + 3.5,
-      y: (pinOffset.top - canvasOffset.top) / this.state.zoom + 3.5
-    };
+    return this.getPinCenterFromElement($pin);
   },
 
   calculateWirePath(x1, y1, x2, y2) {
-    // Orthogonal bezier wire routing (Cedar Logic style)
-    const midX = (x1 + x2) / 2;
-    return `M ${x1},${y1} C ${midX},${y1} ${midX},${y2} ${x2},${y2}`;
+    return this.pointsToSvgPath(this.buildStandardOrthogonalPoints(x1, y1, x2, y2));
   },
 
   selectComponent(compId, isShift = false) {
@@ -1026,6 +1918,8 @@ export const CedarSimulator = {
   },
 
   deleteSelected() {
+    this.cancelConnectingWire();
+
     const compIds = Array.from(this.state.selectedComponentIds);
     if (this.state.selectedComponentId && !compIds.includes(this.state.selectedComponentId)) {
       compIds.push(this.state.selectedComponentId);
@@ -1037,15 +1931,62 @@ export const CedarSimulator = {
 
     if (compIds.length === 0 && wireIds.length === 0) return;
 
-    // Filter out components
-    this.state.components = this.state.components.filter(c => !compIds.includes(c.id));
-
-    // Filter out wires that are directly selected OR attached to deleted components
-    this.state.wires = this.state.wires.filter(w =>
-      !wireIds.includes(w.id) &&
-      !compIds.includes(w.fromComp) &&
-      !compIds.includes(w.toComp)
+    const compIdSet = new Set(compIds);
+    const wireMap = new Map(this.state.wires.map(w => [w.id, w]));
+    const removedWireIdSet = new Set(
+      this.state.wires
+        .filter(w => wireIds.includes(w.id) || compIdSet.has(w.fromComp) || compIdSet.has(w.toComp))
+        .map(w => w.id)
     );
+
+    // Promote surviving branch wires whose parent wire or tapped input pin was removed
+    const survivingWires = this.state.wires.filter(w => !removedWireIdSet.has(w.id));
+    survivingWires.forEach(w => {
+      if (w.tapType === 'wire' && w.tapWireId && removedWireIdSet.has(w.tapWireId)) {
+        let cur = wireMap.get(w.tapWireId);
+        const seen = new Set([w.id]);
+        while (cur && removedWireIdSet.has(cur.id) && !seen.has(cur.id)) {
+          seen.add(cur.id);
+          if (cur.tapType === 'wire' && cur.tapWireId) {
+            cur = wireMap.get(cur.tapWireId);
+          } else if (cur.tapType === 'input' && cur.tapComp && !compIdSet.has(cur.tapComp)) {
+            const feeder = this.state.wires.find(fw => fw.toComp === cur.tapComp && fw.toPin === cur.tapPin);
+            if (feeder && !removedWireIdSet.has(feeder.id)) {
+              w.tapType = 'input';
+              w.tapComp = cur.tapComp;
+              w.tapPin = cur.tapPin;
+              delete w.tapWireId;
+              delete w.tapSegIndex;
+              delete w.tapRatio;
+              return;
+            }
+            cur = feeder;
+          } else {
+            cur = null;
+          }
+        }
+        if (cur && !removedWireIdSet.has(cur.id)) {
+          w.tapWireId = cur.id;
+        } else {
+          delete w.tapType;
+          delete w.tapWireId;
+          delete w.tapSegIndex;
+          delete w.tapRatio;
+        }
+      } else if (w.tapType === 'input') {
+        const feederRemoved = compIdSet.has(w.tapComp) ||
+          !survivingWires.some(sw => sw.toComp === w.tapComp && sw.toPin === w.tapPin);
+        if (feederRemoved) {
+          delete w.tapType;
+          delete w.tapComp;
+          delete w.tapPin;
+        }
+      }
+    });
+
+    // Filter out components and removed wires
+    this.state.components = this.state.components.filter(c => !compIdSet.has(c.id));
+    this.state.wires = survivingWires;
 
     // Remove DOM elements
     compIds.forEach(id => $(`#${id}`).remove());
@@ -1139,10 +2080,14 @@ export const CedarSimulator = {
       this.selectComponent(newId, true);
     });
 
-    // Recreate wires connecting pasted components
-    (this.state.clipboard.wires || []).forEach(srcWire => {
+    // Recreate wires connecting pasted components (topologically preserving wire/input taps)
+    const wireIdMap = {};
+    const pastedWires = [];
+    const orderedClipboardWires = this.sortWiresTopologically(this.state.clipboard.wires || []);
+    orderedClipboardWires.forEach(srcWire => {
       if (idMap[srcWire.fromComp] && idMap[srcWire.toComp]) {
         const newWireId = `wire-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+        wireIdMap[srcWire.id] = newWireId;
         const newWire = {
           id: newWireId,
           fromComp: idMap[srcWire.fromComp],
@@ -1151,6 +2096,17 @@ export const CedarSimulator = {
           toPin: srcWire.toPin,
           value: srcWire.value || 0
         };
+        if (srcWire.tapType === 'wire' && srcWire.tapWireId && wireIdMap[srcWire.tapWireId]) {
+          newWire.tapType = 'wire';
+          newWire.tapWireId = wireIdMap[srcWire.tapWireId];
+          newWire.tapSegIndex = srcWire.tapSegIndex ?? 0;
+          newWire.tapRatio = srcWire.tapRatio ?? 0.5;
+        } else if (srcWire.tapType === 'input' && srcWire.tapComp && idMap[srcWire.tapComp]) {
+          newWire.tapType = 'input';
+          newWire.tapComp = idMap[srcWire.tapComp];
+          newWire.tapPin = srcWire.tapPin;
+        }
+        pastedWires.push(newWire);
         this.state.wires.push(newWire);
         this.selectWire(newWireId, true);
       }
@@ -1239,12 +2195,8 @@ export const CedarSimulator = {
     const svgMarkup = CedarGates.generateSVG(comp.type, comp.inputs, comp.state);
     $el.find('.comp-svg-wrap').html(svgMarkup);
 
-    // Reattach pin click
-    $el.find('.pin-terminal').off('click').on('click', (e) => {
-      e.stopPropagation();
-      const pinId = $(e.currentTarget).data('pin');
-      this.handlePinClick(comp.id, pinId, $(e.currentTarget));
-    });
+    // Reattach pin wiring events
+    this.bindComponentPinEvents($el, comp);
   },
 
   /**
@@ -1688,14 +2640,17 @@ export const CedarSimulator = {
       maxY = Math.max(maxY, comp.y + h);
     });
 
-    this.state.wires.forEach(wire => {
-      const fromPos = this.getPinAbsoluteCoords(wire.fromComp, wire.fromPin);
-      const toPos = this.getPinAbsoluteCoords(wire.toComp, wire.toPin);
-      if (fromPos && toPos) {
-        minX = Math.min(minX, fromPos.x, toPos.x);
-        minY = Math.min(minY, fromPos.y, toPos.y);
-        maxX = Math.max(maxX, fromPos.x, toPos.x);
-        maxY = Math.max(maxY, fromPos.y, toPos.y);
+    const { wireOrder, wirePointsMap, junctions } = this.computeAllWireLayouts();
+
+    wireOrder.forEach(wire => {
+      const pts = wirePointsMap.get(wire.id);
+      if (pts && pts.length > 0) {
+        pts.forEach(p => {
+          minX = Math.min(minX, p.x);
+          minY = Math.min(minY, p.y);
+          maxX = Math.max(maxX, p.x);
+          maxY = Math.max(maxY, p.y);
+        });
       }
     });
 
@@ -1709,21 +2664,27 @@ export const CedarSimulator = {
     const boxW = Math.ceil(maxX - minX + padding * 2);
     const boxH = Math.ceil(maxY - minY + padding * 2);
 
-    // 2. Generate vector SVG markup for wires
+    // 2. Generate vector SVG markup for 90-degree orthogonal wires & junction dots
     let wiresSvg = '';
-    this.state.wires.forEach(wire => {
-      const fromPos = this.getPinAbsoluteCoords(wire.fromComp, wire.fromPin);
-      const toPos = this.getPinAbsoluteCoords(wire.toComp, wire.toPin);
-      if (fromPos && toPos) {
-        const d = this.calculateWirePath(fromPos.x, fromPos.y, toPos.x, toPos.y);
+    wireOrder.forEach(wire => {
+      const pts = wirePointsMap.get(wire.id);
+      if (pts && pts.length >= 2) {
+        const d = this.pointsToSvgPath(pts);
         const isHigh = Boolean(wire.value);
         const strokeColor = isHigh ? '#00c853' : '#64748b';
+        const first = pts[0];
+        const last = pts[pts.length - 1];
         wiresSvg += `
-        <path d="${d}" stroke="${strokeColor}" stroke-width="2.8" fill="none" stroke-linecap="round" />
-        <circle cx="${fromPos.x}" cy="${fromPos.y}" r="3" fill="${strokeColor}" />
-        <circle cx="${toPos.x}" cy="${toPos.y}" r="3" fill="${strokeColor}" />
+        <path d="${d}" stroke="${strokeColor}" stroke-width="2.8" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+        <circle cx="${first.x}" cy="${first.y}" r="3" fill="${strokeColor}" />
+        <circle cx="${last.x}" cy="${last.y}" r="3" fill="${strokeColor}" />
         `;
       }
+    });
+
+    junctions.forEach(j => {
+      const fillColor = j.value ? '#00c853' : '#94a3b8';
+      wiresSvg += `<circle cx="${j.x}" cy="${j.y}" r="4" fill="${fillColor}" />\n`;
     });
 
     // 3. Generate pure vector SVG markup for components

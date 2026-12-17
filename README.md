@@ -1,6 +1,6 @@
 # DE Virtual Lab — Digital Electronics Virtual Lab
 
-A full-stack web application for learning Digital Electronics through interactive logic gate schematics, a drag-and-drop circuit simulator, Boolean algebra & Karnaugh Map minimization tools, guided lab experiments, hardware kit APIs, and student progress tracking.
+A full-stack web application for learning Digital Electronics through interactive logic gate schematics, a drag-and-drop circuit simulator, Boolean algebra & Karnaugh Map minimization tools, guided lab experiments, physical logic-gate detection, and student progress tracking.
 
 ---
 
@@ -20,7 +20,7 @@ A full-stack web application for learning Digital Electronics through interactiv
   - Multi-input gates (2 to 8 inputs), wire routing, zoom, grid snapping, and undo/redo history
   - Real-time digital signal evaluation and clock pulse simulation
   - Cloud project save, load, update, and delete backed by PostgreSQL (`/api/circuits`)
-- **Hardware Interface** (`/hardware`) — Hardware trainer kit and TTL IC catalog integration (`/api/hardware`) designed for desktop display (`1024px+`, authentication required).
+- **Hardware Gate Detection** (`/hardware`) — Dedicated physical hardware status page displaying only which logic gate is currently detected (not a virtual/emulated hardware simulator), designed for desktop display (`1024px+`, authentication required).
 - **Virtual Experiments Manual** (`/experiments`) — 6 syllabus-aligned digital electronics experiments with guided procedures, verification checks, and completion tracking (authentication required).
 
 ### Accounts, Progress & UI
@@ -63,7 +63,7 @@ DE-V/
 │   ├── progress/
 │   │   └── routes.py              # /api/progress metrics, experiment & activity logging
 │   └── hardware/
-│       └── routes.py              # /api/hardware boards, TTL IC catalog & mock control
+│       └── routes.py              # /api/hardware routes (planned for detected logic gate display; currently mock endpoints)
 ├── frontend/
 │   ├── index.html                 # Home page & live AND-gate demo
 │   ├── login.html                 # Sign in page
@@ -81,7 +81,7 @@ DE-V/
 │   └── lab/
 │       ├── gates.html             # Logic gates & signal propagation schematic
 │       ├── simulator.html         # Full-screen circuit simulator workspace
-│       └── hardware.html          # Hardware interface panel
+│       └── hardware.html          # Detected logic gate hardware display page
 ├── css/                           # Core, navbar, simulator, responsive & screen-guard styles
 ├── js/                            # Modular frontend engines (app, auth, gates, kmap, cedarSimulator, etc.)
 └── assets/
@@ -219,10 +219,11 @@ python frontend_server.py
 - `POST /api/progress/activity` — Log a learning activity event
 
 #### Hardware (`/api/hardware`)
-- `GET /api/hardware/boards` — List supported trainer kits and FPGA boards (`de-trainer-kit-v1`, `fpga-board-de10`)
+> **Note:** The `/hardware` page is intended solely to display which physical logic gate is detected (not a virtual hardware simulator). `backend/hardware/routes.py` currently contains legacy mock endpoints and is pending alignment with physical gate-detection data:
+- `GET /api/hardware/boards` — List hardware board metadata (`de-trainer-kit-v1`, `fpga-board-de10`)
 - `GET /api/hardware/ics` — List 74xx TTL IC catalog (supports `?category=...` filter)
-- `GET /api/hardware/status` — Get current trainer kit session state
-- `POST /api/hardware/control` — Update 8-bit switch inputs and clock pulse state
+- `GET /api/hardware/status` — Get current hardware session state
+- `POST /api/hardware/control` — Legacy mock input/output state endpoint
 
 ---
 

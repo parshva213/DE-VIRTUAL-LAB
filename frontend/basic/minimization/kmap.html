@@ -23,50 +23,90 @@
   <main class="py-4">
     <div class="mb-4 text-center">
       <h1 class="fw-bold text-white mb-1"><i class="bi bi-grid-3x3 text-purple me-2" style="color:#7c4dff;"></i> Karnaugh Map (K-Map) Solver</h1>
-      <p class="text-secondary lead">Click grid cells to toggle minterms (0 / 1) and view real-time minimal Boolean SOP expressions for 2, 3, and 4 variables.</p>
+      <p class="text-secondary lead">Click grid cells to cycle minterms and don't-cares (0 / 1 / X) and view real-time minimal Boolean SOP expressions for 2, 3, and 4 variables.</p>
     </div>
 
     <!-- K-Map Grid Solver Card -->
-    <div class="de-glass-card p-4 mb-4 text-center">
-      <!-- Variable Selector Pills -->
-      <div class="d-flex flex-wrap justify-content-center gap-2 mb-4">
-        <button id="btn-kmap-2var" class="btn btn-outline-info rounded-pill active font-mono" data-vars="2">
-          <i class="bi bi-diagram-2 me-1"></i>2 Variables (A, B)
-        </button>
-        <button id="btn-kmap-3var" class="btn btn-outline-info rounded-pill font-mono" data-vars="3">
-          <i class="bi bi-diagram-3 me-1"></i>3 Variables (A, B, C)
-        </button>
-        <button id="btn-kmap-4var" class="btn btn-outline-info rounded-pill font-mono" data-vars="4">
-          <i class="bi bi-grid-fill me-1"></i>4 Variables (A, B, C, D)
-        </button>
-      </div>
+    <div class="de-glass-card kmap-solver-card p-4 mb-4 text-center">
+      <div class="kmap-workspace">
+        <!-- Left Panel: Controls, Expression & Pairings -->
+        <div class="kmap-controls-panel">
+          <!-- Variable Selector Pills -->
+          <div class="d-flex flex-wrap justify-content-center gap-2 mb-3">
+            <button id="btn-kmap-2var" class="btn btn-outline-info rounded-pill active font-mono" data-vars="2">
+              <i class="bi bi-diagram-2 me-1"></i>2 Variables (A, B)
+            </button>
+            <button id="btn-kmap-3var" class="btn btn-outline-info rounded-pill font-mono" data-vars="3">
+              <i class="bi bi-diagram-3 me-1"></i>3 Variables (A, B, C)
+            </button>
+            <button id="btn-kmap-4var" class="btn btn-outline-info rounded-pill font-mono" data-vars="4">
+              <i class="bi bi-grid-fill me-1"></i>4 Variables (A, B, C, D)
+            </button>
+          </div>
 
-      <!-- Quick Control Buttons -->
-      <div class="d-flex justify-content-center gap-2 mb-3">
-        <button id="btn-kmap-clear" class="btn btn-sm btn-outline-secondary rounded-pill font-mono px-3">
-          <i class="bi bi-arrow-counterclockwise me-1"></i>Clear All (0)
-        </button>
-        <button id="btn-kmap-fill" class="btn btn-sm btn-outline-secondary rounded-pill font-mono px-3">
-          <i class="bi bi-check-all me-1"></i>Set All (1)
-        </button>
-      </div>
+          <!-- Quick Control Buttons -->
+          <div class="d-flex flex-wrap justify-content-center gap-2 mb-3">
+            <button id="btn-kmap-clear" class="btn btn-sm btn-outline-secondary rounded-pill font-mono px-3">
+              <i class="bi bi-arrow-counterclockwise me-1"></i>Clear All (0)
+            </button>
+            <button id="btn-kmap-fill" class="btn btn-sm btn-outline-secondary rounded-pill font-mono px-3">
+              <i class="bi bi-check-all me-1"></i>Set All (1)
+            </button>
+            <button id="btn-kmap-dontcare" class="btn btn-sm btn-outline-warning rounded-pill font-mono px-3">
+              <i class="bi bi-slash-circle me-1"></i>Set All (X)
+            </button>
+          </div>
 
-      <!-- K-Map Mount Container -->
-      <div id="kmap-mount" class="my-3 d-flex justify-content-center"></div>
+          <!-- Click Mode Selector & Pairing Toggle -->
+          <div class="d-flex flex-wrap justify-content-center align-items-center gap-3 mb-3">
+            <div class="d-flex flex-wrap justify-content-center align-items-center gap-2">
+              <span class="small text-secondary font-mono">Click Mode:</span>
+              <div class="btn-group btn-group-sm kmap-mode-group" role="group" aria-label="K-Map cell click mode">
+                <button type="button" class="btn btn-outline-info active font-mono" data-mode="cycle">Cycle (0→1→X)</button>
+                <button type="button" class="btn btn-outline-secondary font-mono" data-mode="0">0</button>
+                <button type="button" class="btn btn-outline-success font-mono" data-mode="1">1</button>
+                <button type="button" class="btn btn-outline-warning font-mono" data-mode="X">X (Don't Care)</button>
+              </div>
+            </div>
+            <div class="form-check form-switch mb-0 d-flex align-items-center gap-2 kmap-pairing-switch">
+              <input class="form-check-input de-toggle m-0" type="checkbox" role="switch" id="chk-kmap-pairings" checked>
+              <label class="form-check-label small text-secondary font-mono mb-0" for="chk-kmap-pairings">Show Grid Pairings</label>
+            </div>
+          </div>
 
-      <!-- Output Results Box -->
-      <div class="d-flex flex-column align-items-center gap-2 my-3">
-        <div class="p-2 px-4 rounded font-mono small text-secondary bg-dark border border-secondary" id="kmap-minterms-display">
-          Canonical Minterms: <span class="text-warning fw-bold font-mono">F = 0</span>
+          <!-- Legend -->
+          <div class="d-flex flex-wrap justify-content-center gap-3 small font-mono mb-3">
+            <span class="text-secondary"><strong class="text-white kmap-legend-low">0</strong> = Low</span>
+            <span class="text-secondary"><strong class="text-success">1</strong> = Minterm (m)</span>
+            <span class="text-secondary"><strong class="text-warning">X</strong> = Don't Care (d)</span>
+          </div>
+
+          <!-- Output Results Box -->
+          <div class="d-flex flex-column align-items-center gap-3">
+            <div class="kmap-panel-box py-2 px-4 font-mono small text-secondary" id="kmap-minterms-display">
+              Canonical Minterms: <span class="text-warning fw-bold font-mono">F = 0</span>
+            </div>
+            <div class="kmap-panel-box kmap-expr-panel p-3 px-4 w-100">
+              <span class="small text-muted d-block font-mono mb-1">Minimal Simplified Expression:</span>
+              <span id="kmap-result-expr" class="kmap-result-text fw-bold text-success font-mono">Y = 0</span>
+            </div>
+            <div class="kmap-panel-box kmap-groups-panel p-3 w-100" id="kmap-groups-box">
+              <span class="small text-muted d-block font-mono mb-2">Chosen Pairings / Groupings (hover to highlight on grid):</span>
+              <div id="kmap-groups-display" class="d-flex flex-wrap justify-content-center gap-2">
+                <span class="text-secondary small font-mono">No pairings formed (output is constant 0).</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="small text-secondary mt-3" id="kmap-hint">
+            <i class="bi bi-info-circle me-1"></i> Tip: Click any cell to cycle 0 → 1 → X (Don't Care), or right-click to toggle X directly.
+          </div>
         </div>
-        <div class="p-3 rounded bg-dark border border-secondary d-inline-block px-4 px-md-5">
-          <span class="small text-muted d-block font-mono">Minimal Simplified Expression:</span>
-          <span id="kmap-result-expr" class="fs-3 fw-bold text-success font-mono">Y = 0</span>
-        </div>
-      </div>
 
-      <div class="small text-secondary" id="kmap-hint">
-        <i class="bi bi-info-circle me-1"></i> Tip: Click any minterm cell to toggle between 0 and 1.
+        <!-- Right Panel: K-Map Grid -->
+        <div class="kmap-grid-panel">
+          <div id="kmap-mount" class="d-flex justify-content-center w-100"></div>
+        </div>
       </div>
     </div>
   </main>
@@ -80,6 +120,7 @@
 
     document.addEventListener('DOMContentLoaded', () => {
       let currentVars = 2;
+      let clickMode = 'cycle';
       let cellState = {
         2: Array(4).fill(0),
         3: Array(8).fill(0),
@@ -89,24 +130,32 @@
       const exprEl = document.getElementById('kmap-result-expr');
       const mintermsEl = document.getElementById('kmap-minterms-display');
       const hintEl = document.getElementById('kmap-hint');
+      const pairingsToggle = document.getElementById('chk-kmap-pairings');
 
       function update() {
         const cells = cellState[currentVars];
-        const solvedExpr = KMapEngine.solve(cells, currentVars);
+        const solved = KMapEngine.solveDetailed(cells, currentVars);
         const mintermNotation = KMapEngine.getMintermNotation(cells);
+        const showGroups = pairingsToggle ? pairingsToggle.checked : true;
 
-        if (exprEl) exprEl.innerText = solvedExpr;
+        if (exprEl) exprEl.innerText = solved.expression;
         if (mintermsEl) {
           mintermsEl.innerHTML = `Canonical Minterms: <span class="text-warning fw-bold font-mono">${mintermNotation}</span>`;
         }
         if (hintEl) {
-          hintEl.innerHTML = `<i class="bi bi-info-circle me-1"></i> Tip: Click any minterm cell (m0..m${(1 << currentVars) - 1}) to toggle between 0 and 1.`;
+          hintEl.innerHTML = `<i class="bi bi-info-circle me-1"></i> Tip: Click any cell (m0..m${(1 << currentVars) - 1}) to cycle 0 → 1 → X (Don't Care), or right-click to toggle X directly.`;
         }
 
         KMapEngine.renderGridHTML('kmap-mount', currentVars, cells, (newCells) => {
           cellState[currentVars] = newCells;
           update();
-        });
+        }, { clickMode, showGroups, groups: solved.groups });
+
+        KMapEngine.renderGroupsSummaryHTML('kmap-groups-display', 'kmap-mount', solved.groups);
+      }
+
+      if (pairingsToggle) {
+        pairingsToggle.addEventListener('change', update);
       }
 
       // Var switcher buttons
@@ -125,15 +174,32 @@
         }
       });
 
+      // Click mode switcher buttons
+      document.querySelectorAll('[data-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rawMode = btn.getAttribute('data-mode');
+          clickMode = rawMode === '0' ? 0 : (rawMode === '1' ? 1 : rawMode);
+          document.querySelectorAll('[data-mode]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          update();
+        });
+      });
+
       // Clear all
       document.getElementById('btn-kmap-clear')?.addEventListener('click', () => {
         cellState[currentVars] = Array(1 << currentVars).fill(0);
         update();
       });
 
-      // Fill all
+      // Fill all (1)
       document.getElementById('btn-kmap-fill')?.addEventListener('click', () => {
         cellState[currentVars] = Array(1 << currentVars).fill(1);
+        update();
+      });
+
+      // Fill all Don't Care (X)
+      document.getElementById('btn-kmap-dontcare')?.addEventListener('click', () => {
+        cellState[currentVars] = Array(1 << currentVars).fill('X');
         update();
       });
 

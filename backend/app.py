@@ -1,8 +1,10 @@
 import os
+import sys
 from flask import Flask, jsonify
 from flask_cors import CORS
 
 from backend.db import init_db, check_db_connection
+from backend.logger import attach_request_logger, ensure_port_available, MAGENTA
 from backend.auth.routes import auth_bp
 from backend.simulator.routes import simulator_bp
 from backend.progress.routes import progress_bp
@@ -22,6 +24,9 @@ def create_app():
 
     # Initialize PostgreSQL database integration
     init_db(app)
+
+    # Attach unified terminal + file request/error logging (dev & production)
+    attach_request_logger(app, "BACKEND", MAGENTA)
 
     # Register modular API blueprints:
     # 1. Auth: /api/auth (check, register, login, logout)
@@ -64,4 +69,7 @@ app = create_app()
 
 if __name__ == '__main__':
     port = int(os.getenv('BACKEND_PORT', 5000))
+    if not ensure_port_available('0.0.0.0', port, 'BACKEND'):
+        sys.exit(1)
+    print(f"[BACKEND ] Live at: http://localhost:{port} (logs: logs/app.log, logs/errors.log)", flush=True)
     app.run(host='0.0.0.0', port=port, debug=True)

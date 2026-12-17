@@ -280,7 +280,7 @@ export const UIEngine = {
                   <div class="de-dropdown-icon de-icon-green"><i class="bi bi-usb-symbol"></i></div>
                   <div class="de-dropdown-content">
                     <span class="de-dropdown-title">Hardware</span>
-                    <span class="de-dropdown-desc">Microcontroller serial console, pin monitors & hardware interface</span>
+                    <span class="de-dropdown-desc">Displays which physical logic gate is detected</span>
                   </div>
                 </a>
               </div>
