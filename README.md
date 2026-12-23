@@ -38,10 +38,10 @@ A full-stack web application for learning Digital Electronics through interactiv
 | Layer | Technologies |
 |---|---|
 | **Backend** | Python 3.10+, Flask 3.1, Flask-CORS, Werkzeug, `itsdangerous`, `python-dotenv` |
-| **Physical hardware** | Arduino Uno, pySerial at 9600 baud, Arduino CLI, optional SSD1306 OLED (Adafruit GFX and SSD1306 libraries) |
+| **Physical hardware** | Arduino Uno, pySerial at 9600 baud, Arduino CLI, SSD1306 OLED (Adafruit GFX and SSD1306 libraries) |
 | **Database** | PostgreSQL (`psycopg` 3 with `dict_row`) |
 | **Frontend** | HTML5, CSS3, Vanilla JavaScript (ES Modules), Bootstrap 5.3, Bootstrap Icons |
-| **Simulator / Lab UI** | Custom SVG Vector Renderer, jQuery UI (drag/drop workspace), React 18 & Babel Standalone (`hardware.html`) |
+| **Simulator / Lab UI** | Custom SVG Vector Renderer, jQuery UI (drag/drop workspace) (`hardware.html`) |
 | **Dev Proxy & Runner** | Unified dual-server launcher (`server.py`) with colored request logs and `/api/*` proxy (`frontend_server.py`, `requests`) |
 
 ---
