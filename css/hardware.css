@@ -1,0 +1,596 @@
+/* ==========================================
+   HARDWARE GATE DETECTION
+========================================== */
+
+#hardware {
+  color-scheme: dark;
+
+  --bg: #090e19;
+  --panel: rgba(18, 27, 44, 0.88);
+  --panel-2: #111c2e;
+  --line: rgba(148, 163, 184, 0.16);
+  --muted: #91a1b8;
+  --text: #edf4ff;
+  --blue: #68a5ff;
+  --cyan: #5de1d2;
+  --green: #45d49a;
+  --red: #ff7886;
+  --amber: #f6c66b;
+}
+
+#hardware * {
+  box-sizing: border-box;
+}
+
+#hardware {
+  margin: 0;
+  min-height: 100vh;
+
+  color: var(--text);
+
+  font-family:
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+
+  background:
+    radial-gradient(
+      900px 500px at 8% -10%,
+      rgba(50, 110, 210, 0.22),
+      transparent 65%
+    ),
+    radial-gradient(
+      700px 450px at 100% 0%,
+      rgba(35, 190, 170, 0.12),
+      transparent 60%
+    ),
+    var(--bg);
+}
+
+#hardware .tester-inner {
+  max-width: 1440px;
+  margin: auto;
+  padding: 30px 26px 44px;
+}
+
+
+/* ==========================================
+   PAGE HEADER
+========================================== */
+
+#hardware header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 25px;
+}
+
+#hardware .brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+#hardware .logo {
+  width: 48px;
+  height: 48px;
+
+  border-radius: 15px;
+
+  display: grid;
+  place-items: center;
+
+  color: #071321;
+  font-size: 24px;
+  font-weight: 900;
+
+  background: linear-gradient(
+    135deg,
+    var(--cyan),
+    var(--blue)
+  );
+
+  box-shadow: 0 8px 30px rgba(65, 160, 220, 0.25);
+}
+
+#hardware h1 {
+  margin: 0;
+  font-size: clamp(25px, 4vw, 34px);
+  font-weight: 700;
+  letter-spacing: -0.8px;
+}
+
+#hardware .subtitle {
+  color: var(--muted);
+  margin: 5px 0 0;
+  font-size: 14px;
+}
+
+#hardware .header-tag {
+  border: 1px solid var(--line);
+  color: #b9c9df;
+  background: rgba(255, 255, 255, 0.03);
+
+  border-radius: 99px;
+  padding: 9px 13px;
+
+  font-size: 12px;
+}
+
+
+/* ==========================================
+   DASHBOARD LAYOUT
+========================================== */
+
+#hardware .layout {
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1.15fr)
+    minmax(360px, 0.85fr);
+
+  gap: 18px;
+  align-items: start;
+
+  margin-top: 18px;
+}
+
+#hardware .layout > * {
+  min-width: 0;
+}
+
+
+/* ==========================================
+   CARDS
+========================================== */
+
+#hardware .card {
+  color: inherit;
+
+  background: linear-gradient(
+    160deg,
+    rgba(21, 32, 51, 0.96),
+    rgba(13, 21, 35, 0.96)
+  );
+
+  border: 1px solid var(--line);
+  border-radius: 18px;
+
+  padding: 21px;
+
+  box-shadow: 0 16px 45px rgba(0, 0, 0, 0.18);
+}
+
+#hardware .card + .card {
+  margin-top: 18px;
+}
+
+#hardware .card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 12px;
+  margin-bottom: 17px;
+}
+
+#hardware .card-title {
+  margin: 0;
+
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+#hardware .kicker {
+  color: var(--muted);
+
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+}
+
+#hardware .kicker + .card-title {
+  margin-top: 5px;
+}
+
+
+/* ==========================================
+   ARDUINO CONTROLS
+========================================== */
+
+#hardware .controls {
+  display: flex;
+  flex-wrap: wrap;
+
+  gap: 9px;
+  margin: 0;
+}
+
+#hardware select,
+#hardware button {
+  min-height: 42px;
+
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 10px;
+
+  padding: 10px 13px;
+
+  font: inherit;
+  font-size: 13px;
+}
+
+#hardware select {
+  flex: 1 1 210px;
+
+  color: var(--text);
+  background: #0b1423;
+}
+
+#hardware button {
+  cursor: pointer;
+
+  color: #eaf4ff;
+  background: #1d4f91;
+
+  transition: 0.18s ease;
+
+  font-weight: 650;
+}
+
+#hardware button:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.13);
+}
+
+#hardware button.secondary {
+  background: #15243a;
+}
+
+#hardware button.ghost {
+  background: transparent;
+}
+
+#hardware button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+#hardware .hint {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+#hardware #message {
+  min-height: 18px;
+  margin: 12px 0 0;
+}
+
+
+/* ==========================================
+   CONNECTION STATUS
+========================================== */
+
+#hardware .status-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+
+  gap: 10px;
+  margin-top: 16px;
+}
+
+#hardware .pill {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 7px;
+
+  padding: 7px 11px;
+  border-radius: 99px;
+
+  font-size: 12px;
+
+  color: #ffd6a0;
+  background: rgba(246, 198, 107, 0.10);
+
+  border: 1px solid rgba(246, 198, 107, 0.20);
+}
+
+#hardware .pill.ok {
+  color: #9af0c8;
+  background: rgba(69, 212, 154, 0.10);
+
+  border-color: rgba(69, 212, 154, 0.22);
+}
+
+#hardware .dot {
+  width: 7px;
+  height: 7px;
+
+  border-radius: 50%;
+  background: currentColor;
+}
+
+
+/* ==========================================
+   DETECTED GATE
+========================================== */
+
+#hardware .result-card {
+  min-height: 206px;
+
+  position: relative;
+  overflow: hidden;
+}
+
+#hardware .result-card::after {
+  content: "";
+
+  position: absolute;
+
+  width: 210px;
+  height: 210px;
+
+  right: -90px;
+  top: -100px;
+
+  border-radius: 50%;
+
+  background: rgba(77, 157, 255, 0.10);
+
+  filter: blur(3px);
+  pointer-events: none;
+}
+
+#hardware .result-label {
+  color: var(--muted);
+
+  font-size: 11px;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+}
+
+#hardware #gate {
+  font-size: clamp(38px, 6vw, 58px);
+  font-weight: 850;
+
+  letter-spacing: -2px;
+
+  margin: 12px 0 3px;
+
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+
+#hardware #chip {
+  color: #a9bad0;
+  font-size: 13px;
+}
+
+
+/* ==========================================
+   OUTPUT SIGNATURE
+========================================== */
+
+#hardware .signature-wrap {
+  display: flex;
+  align-items: center;
+
+  gap: 12px;
+  margin-top: 20px;
+}
+
+#hardware .signature-wrap .result-label {
+  margin-bottom: 7px;
+}
+
+#hardware .signature {
+  font: 700 22px
+    ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
+
+  letter-spacing: 6px;
+
+  color: var(--cyan);
+  background: rgba(93, 225, 210, 0.07);
+
+  border: 1px solid rgba(93, 225, 210, 0.15);
+  border-radius: 10px;
+
+  padding: 8px 12px;
+}
+
+
+/* ==========================================
+   TRUTH TABLE
+========================================== */
+
+#hardware .truth-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 12px;
+  margin-bottom: 13px;
+}
+
+#hardware #truthGate {
+  color: var(--cyan);
+
+  font-size: 12px;
+  font-weight: 700;
+}
+
+#hardware table {
+  width: 100%;
+
+  border-collapse: separate;
+  border-spacing: 0 6px;
+
+  font-size: 13px;
+}
+
+#hardware th {
+  color: var(--muted);
+
+  font-weight: 600;
+  font-size: 11px;
+
+  text-transform: uppercase;
+  letter-spacing: 1px;
+
+  padding: 7px 10px;
+  text-align: center;
+}
+
+#hardware td {
+  padding: 10px;
+  text-align: center;
+
+  background: rgba(255, 255, 255, 0.035);
+  color: #d9e5f5;
+}
+
+#hardware td:first-child {
+  border-radius: 8px 0 0 8px;
+}
+
+#hardware td:last-child {
+  border-radius: 0 8px 8px 0;
+}
+
+#hardware tr.active td {
+  background: rgba(69, 212, 154, 0.15);
+
+  color: #a5f4ce;
+
+  outline: 1px solid rgba(69, 212, 154, 0.28);
+
+  font-weight: 800;
+}
+
+#hardware tr.active td:first-child {
+  box-shadow: inset 3px 0 var(--green);
+}
+
+#hardware .table-note {
+  color: var(--muted);
+
+  font-size: 11px;
+  margin: 12px 0 0;
+}
+
+
+/* ==========================================
+   WIRING REFERENCE
+========================================== */
+
+#hardware .wiring {
+  display: grid;
+
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  gap: 9px;
+}
+
+#hardware .wire {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+
+  padding: 10px 12px;
+
+  background: rgba(255, 255, 255, 0.025);
+}
+
+#hardware .wire b {
+  display: block;
+  font-size: 12px;
+}
+
+#hardware .wire span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+
+/* ==========================================
+   SERIAL TERMINAL
+========================================== */
+
+#hardware .terminal-card {
+  margin-top: 18px;
+}
+
+#hardware .terminal {
+  height: 260px;
+  overflow: auto;
+
+  padding: 15px;
+  border-radius: 12px;
+
+  background: #070c14;
+
+  border: 1px solid rgba(100, 130, 170, 0.2);
+
+  font: 12px/1.7
+    ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
+
+  color: #b7c9df;
+
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#hardware .log-line {
+  display: block;
+}
+
+#hardware .log-line.system {
+  color: #80b7ff;
+}
+
+#hardware .log-line.serial {
+  color: #a9e8d0;
+}
+
+#hardware .log-line.error {
+  color: #ff929c;
+}
+
+#hardware .terminal-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+
+  gap: 12px;
+  margin-top: 10px;
+}
+
+#hardware .empty {
+  color: #71839b;
+}
+
+
+/* ==========================================
+   SCREEN SIZE GUARD
+========================================== */
+
+@media (max-width: 1023px) {
+
+  #hardware {
+    display: none;
+  }
+
+}

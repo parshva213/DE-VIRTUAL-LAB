@@ -1,5 +1,25 @@
+import os
 from flask import Blueprint, jsonify, request, current_app
 from backend.auth.utils import get_current_user_from_request
+
+from .arduino import (
+    available_ports,
+    start_serial,
+    stop_serial,
+)
+
+from .firmware import upload_firmware
+
+from .state import (
+    add_log,
+    get_state,
+    get_logs,
+    update_state,
+    operation_lock,
+)
+
+from functools import wraps
+from urllib.parse import urlsplit
 
 hardware_bp = Blueprint('hardware', __name__, url_prefix='/api/hardware')
 
@@ -131,3 +151,292 @@ def update_hardware_control():
         'message': 'Hardware state updated',
         'hardware_state': session_state
     }), 200
+
+# ==========================================
+# PHYSICAL ARDUINO HARDWARE
+# ==========================================
+
+
+def local_hardware_only(view):
+
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+
+        # Physical hardware belongs to the
+        # computer running the Python server.
+
+        if request.remote_addr not in {
+            "127.0.0.1",
+            "::1",
+        }:
+
+            return jsonify(
+                ok=False,
+                error="Local hardware access only."
+            ), 403
+
+        origin = request.headers.get("Origin")
+
+        if origin:
+
+            try:
+                parsed = urlsplit(origin)
+
+                allowed = (
+                    parsed.scheme == "http"
+                    and parsed.hostname in {
+                        "localhost",
+                        "127.0.0.1",
+                        "::1",
+                    }
+                    and parsed.port in {
+                        int(os.getenv("FRONTEND_PORT", 8000)),
+                        int(os.getenv("BACKEND_PORT", 5000)),
+                    }
+                )
+
+            except ValueError:
+                allowed = False
+
+            if not allowed:
+
+                return jsonify(
+                    ok=False,
+                    error="Hardware origin denied."
+                ), 403
+
+        if (
+            request.method == "POST"
+            and not request.is_json
+        ):
+
+            return jsonify(
+                ok=False,
+                error="JSON requests are required."
+            ), 415
+
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+# ==========================================
+# GET ARDUINO STATUS
+# ==========================================
+
+@hardware_bp.route(
+    "/arduino/status",
+    methods=["GET"]
+)
+@local_hardware_only
+def arduino_status():
+
+    result = get_state()
+
+    result["ports"] = available_ports()
+    result["ok"] = True
+
+    return jsonify(result), 200
+
+
+# ==========================================
+# GET ARDUINO TERMINAL LOGS
+# ==========================================
+
+@hardware_bp.route(
+    "/arduino/logs",
+    methods=["GET"]
+)
+@local_hardware_only
+def arduino_logs():
+
+    try:
+
+        after_id = int(
+            request.args.get("after", "0")
+        )
+
+    except ValueError:
+
+        after_id = 0
+
+    return jsonify(
+        ok=True,
+        logs=get_logs(after_id)
+    ), 200
+
+
+# ==========================================
+# CONNECT ARDUINO
+# ==========================================
+
+@hardware_bp.route(
+    "/arduino/connect",
+    methods=["POST"]
+)
+@local_hardware_only
+def arduino_connect():
+
+    data = request.get_json(silent=True) or {}
+
+    if not isinstance(data, dict):
+
+        return jsonify(
+            ok=False,
+            error="Invalid request body."
+        ), 400
+
+    port = str(
+        data.get("port", "")
+    ).strip()
+
+    valid_ports = {
+        item["device"]
+        for item in available_ports()
+    }
+
+    if port not in valid_ports:
+
+        return jsonify(
+            ok=False,
+            error="Select a valid connected Arduino COM port."
+        ), 400
+
+    ok, message = start_serial(port)
+
+    if not ok:
+
+        return jsonify(
+            ok=False,
+            error=message
+        ), 500
+
+    return jsonify(
+        ok=True,
+        message=message
+    ), 200
+
+
+# ==========================================
+# DISCONNECT ARDUINO
+# ==========================================
+
+@hardware_bp.route(
+    "/arduino/disconnect",
+    methods=["POST"]
+)
+@local_hardware_only
+def arduino_disconnect():
+
+    with operation_lock:
+
+        stop_serial()
+
+        update_state(
+            connected=False,
+            gate="Disconnected",
+            signature="",
+            chip="",
+            error="",
+        )
+
+        add_log(
+            "Arduino disconnected."
+        )
+
+    return jsonify(
+        ok=True,
+        message="Disconnected."
+    ), 200
+
+
+# ==========================================
+# UPLOAD ARDUINO FIRMWARE
+# ==========================================
+
+@hardware_bp.route(
+    "/arduino/upload",
+    methods=["POST"]
+)
+@local_hardware_only
+def arduino_upload():
+
+    data = request.get_json(silent=True) or {}
+
+    if not isinstance(data, dict):
+
+        return jsonify(
+            ok=False,
+            error="Invalid request body."
+        ), 400
+
+    port = str(
+        data.get("port", "")
+    ).strip()
+
+    valid_ports = {
+        item["device"]
+        for item in available_ports()
+    }
+
+    if port not in valid_ports:
+
+        return jsonify(
+            ok=False,
+            error="Select a valid connected Arduino COM port."
+        ), 400
+
+
+    with operation_lock:
+
+        # Arduino CLI needs exclusive access.
+
+        stop_serial()
+
+        update_state(
+            connected=False,
+            port=port,
+            gate="Uploading firmware...",
+            signature="",
+            chip="",
+            error="",
+        )
+
+        add_log(
+            f"Starting firmware upload to {port}."
+        )
+
+        ok, message = upload_firmware(port)
+
+        if ok:
+
+            update_state(
+                port=port,
+                connected=False,
+                gate="Firmware uploaded — click Connect",
+                signature="",
+                chip="",
+                error="",
+            )
+
+            return jsonify(
+                ok=True,
+                message=message
+            ), 200
+
+
+        update_state(
+            connected=False,
+            error=message,
+            gate="Upload failed"
+        )
+
+        add_log(
+            message,
+            "error"
+        )
+
+        return jsonify(
+            ok=False,
+            error=message
+        ), 500

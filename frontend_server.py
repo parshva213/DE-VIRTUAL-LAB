@@ -55,11 +55,75 @@ def serve_sub_assets(sub, filename):
 
 
 @frontend_app.route('/api/<path:subpath>', methods=['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'])
+@frontend_app.route(
+    '/api/<path:subpath>',
+    methods=[
+        'GET',
+        'POST',
+        'PUT',
+        'PATCH',
+        'DELETE',
+        'OPTIONS'
+    ]
+)
 def proxy_api(subpath):
-    target_url = f"http://{BACKEND_HOST}:{BACKEND_PORT}/api/{subpath}"
+
+    # ======================================
+    # PHYSICAL ARDUINO ACCESS
+    # ======================================
+
+    is_arduino = subpath.startswith(
+        "hardware/arduino/"
+    )
+
+    if is_arduino:
+
+        if request.remote_addr not in {
+            "127.0.0.1",
+            "::1",
+        }:
+
+            return {
+                "ok": False,
+                "error": "Arduino access is local only."
+            }, 403
+
+
+    # ======================================
+    # BACKEND URL
+    # ======================================
+
+    target_url = (
+        f"http://{BACKEND_HOST}:{BACKEND_PORT}"
+        f"/api/{subpath}"
+    )
+
     g._resolved_target = f"proxy({target_url})"
-    headers = {k: v for k, v in request.headers if k.lower() != 'host'}
+
+    headers = {
+        key: value
+        for key, value in request.headers
+        if key.lower() != "host"
+    }
+
+
+    # ======================================
+    # REQUEST TIMEOUT
+    # ======================================
+
+    timeout = (
+        (5, 420)
+        if subpath == "hardware/arduino/upload"
+        else 15
+    )
+
+
+    # ======================================
+    # FORWARD REQUEST
+    # ======================================
+
     try:
+
         resp = requests.request(
             method=request.method,
             url=target_url,
@@ -68,15 +132,43 @@ def proxy_api(subpath):
             data=request.get_data(),
             cookies=request.cookies,
             allow_redirects=False,
-            timeout=15,
+            timeout=timeout,
         )
+
     except requests.RequestException as exc:
-        return {'error': 'Backend unavailable', 'detail': str(exc)}, 502
 
-    excluded_headers = {'content-encoding', 'content-length', 'transfer-encoding', 'connection'}
-    response_headers = [(k, v) for k, v in resp.raw.headers.items() if k.lower() not in excluded_headers]
-    return Response(resp.content, resp.status_code, response_headers)
+        return {
+            "error": "Backend unavailable",
+            "detail": str(exc)
+        }, 502
 
+
+    # ======================================
+    # RETURN RESPONSE
+    # ======================================
+
+    excluded_headers = {
+        "content-encoding",
+        "content-length",
+        "transfer-encoding",
+        "connection",
+    }
+
+    response_headers = [
+
+        (key, value)
+
+        for key, value in resp.raw.headers.items()
+
+        if key.lower() not in excluded_headers
+
+    ]
+
+    return Response(
+        resp.content,
+        resp.status_code,
+        response_headers
+    )
 
 @frontend_app.route('/')
 def home():

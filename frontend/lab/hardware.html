@@ -3,96 +3,451 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
   <title>Hardware Gate Detection — DE Virtual Lab</title>
-  <meta name="description" content="Hardware status display showing which physical logic gate is currently detected.">
+
+  <meta name="description"
+        content="Hardware status display showing which physical logic gate is currently detected.">
 
   <!-- Fonts & Icons -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap"
+        rel="stylesheet">
+
+  <!-- Bootstrap -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
+        rel="stylesheet">
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+        rel="stylesheet">
+
+  <!-- Global CSS -->
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/simulator.css">
   <link rel="stylesheet" href="/css/responsive.css">
   <link rel="stylesheet" href="/css/screen-guard.css">
 
-  <!-- React & Babel Standalone for live JSX Rendering -->
+  <!-- Hardware CSS -->
+  <link rel="stylesheet" href="/css/hardware.css">
+
+  <!-- React & Babel -->
   <script src="https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@babel/standalone/babel.min.js"></script>
 </head>
+
 <body>
-  <!-- Dynamic Navbar Mount -->
+
+  <!-- ========================================
+       DYNAMIC NAVBAR
+  ========================================= -->
+
   <div id="navbar-mount"></div>
 
-  <!-- ═══════════════════════════════════════════════════════════════════════
-       SCREEN SIZE GUARD — Shown only on screens < 1024px wide
-       Hides entire page content and informs user to switch to laptop/desktop
-  ═══════════════════════════════════════════════════════════════════════════ -->
-  <div class="screen-guard-overlay" id="screen-guard" role="alert" aria-live="polite">
-    <!-- Animated Monitor Icon -->
+
+  <!-- ========================================
+       SCREEN SIZE GUARD
+  ========================================= -->
+
+  <div
+    class="screen-guard-overlay"
+    id="screen-guard"
+    role="alert"
+    aria-live="polite"
+  >
+
     <div class="screen-guard-icon">
-      <svg class="monitor-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+
+      <svg
+        class="monitor-svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
         <rect x="2" y="3" width="20" height="14" rx="2"/>
         <path d="M8 21h8M12 17v4"/>
         <path d="M6 8h.01M9 8h9"/>
         <path d="M6 11h4m2 0h6"/>
       </svg>
+
     </div>
 
-    <!-- Title -->
     <h2 class="screen-guard-title">
-      <span class="accent">Hardware Gate Detection</span> needs<br>a bigger screen
+      <span class="accent">Hardware Gate Detection</span>
+      needs<br>a bigger screen
     </h2>
 
     <div class="screen-guard-divider"></div>
 
-    <!-- Subtitle -->
     <p class="screen-guard-subtitle">
-      The hardware page displays which physical logic gate is currently detected
-      and requires a laptop or desktop display to view properly.
+      The hardware page displays which physical logic gate
+      is currently detected and requires a laptop or desktop
+      display to view properly.
     </p>
 
-    <!-- Requirements chips -->
     <div class="screen-guard-chips">
+
       <span class="screen-guard-chip">
-        <i class="bi bi-display"></i> Min width: 1024px
+        <i class="bi bi-display"></i>
+        Min width: 1024px
       </span>
+
       <span class="screen-guard-chip">
-        <i class="bi bi-laptop"></i> Laptop or Desktop
+        <i class="bi bi-laptop"></i>
+        Laptop or Desktop
       </span>
+
       <span class="screen-guard-chip">
-        <i class="bi bi-cpu"></i> Hardware Lab Mode
+        <i class="bi bi-cpu"></i>
+        Hardware Lab Mode
       </span>
+
     </div>
 
-    <!-- Live width indicator -->
     <p class="screen-guard-width-badge">
-      Your current screen width: <span class="live-width" id="sg-live-width">—</span>px
+      Your current screen width:
+      <span class="live-width" id="sg-live-width">—</span>px
     </p>
+
   </div>
 
-  <!-- Hardware page content (hidden on small screens) -->
-  <main></main>
 
-  <!-- Dynamic Footer Mount -->
+  <!-- ========================================
+       HARDWARE LOGIC GATE TESTER
+  ========================================= -->
+
+  <main id="hardware">
+
+    <div class="tester-inner">
+
+      <!-- Page Header -->
+
+      <header>
+
+        <div class="brand">
+
+          <div class="logo">∿</div>
+
+          <div>
+            <h1>Logic Gate Tester</h1>
+
+            <p class="subtitle">
+              Arduino Uno · Serial diagnostics · Logic analysis
+            </p>
+          </div>
+
+        </div>
+
+        <div class="header-tag">
+          HARDWARE LAB / LIVE MONITOR
+        </div>
+
+      </header>
+
+
+      <!-- ====================================
+           ARDUINO CONNECTION
+      ===================================== -->
+
+      <section class="card">
+
+        <div class="card-head">
+
+          <div>
+            <div class="kicker">Device setup</div>
+            <h2 class="card-title">Arduino connection</h2>
+          </div>
+
+          <span id="connection" class="pill">
+            <i class="dot"></i>
+            Checking server
+          </span>
+
+        </div>
+
+        <div class="controls">
+
+          <select id="port" aria-label="Arduino serial port">
+            <option value="">Searching for ports...</option>
+          </select>
+
+          <button
+            class="secondary"
+            data-action="refreshPorts"
+          >
+            Refresh ports
+          </button>
+
+          <button
+            id="uploadButton"
+            data-action="uploadFirmware"
+          >
+            Upload firmware
+          </button>
+
+          <button data-action="connectArduino">
+            Connect
+          </button>
+
+          <button
+            class="ghost"
+            data-action="disconnectArduino"
+          >
+            Disconnect
+          </button>
+
+        </div>
+
+        <p class="hint">
+          Close Arduino IDE Serial Monitor before connecting.
+          Upload firmware first if the latest sketch has not
+          been uploaded.
+        </p>
+
+        <p
+          id="message"
+          class="hint"
+          role="status"
+        ></p>
+
+      </section>
+
+
+      <!-- ====================================
+           MAIN DASHBOARD
+      ===================================== -->
+
+      <div class="layout">
+
+        <!-- LEFT COLUMN -->
+
+        <div>
+
+          <!-- Detected Gate -->
+
+          <section class="card result-card">
+
+            <div class="result-label">
+              Detected logic gate
+            </div>
+
+            <div id="gate">
+              Waiting for Arduino
+            </div>
+
+            <div id="chip">
+              Connect your board to begin detection.
+            </div>
+
+            <div class="signature-wrap">
+
+              <div>
+
+                <div class="result-label">
+                  Output signature
+                </div>
+
+                <div id="signature" class="signature">
+                  ----
+                </div>
+
+              </div>
+
+            </div>
+
+          </section>
+
+
+          <!-- Wiring Reference -->
+
+          <section class="card">
+
+            <div class="card-head">
+
+              <div>
+                <div class="kicker">Reference</div>
+                <h2 class="card-title">Wiring reminder</h2>
+              </div>
+
+            </div>
+
+            <div class="wiring">
+
+              <div class="wire">
+                <b>A1 → IC pin 8</b>
+                <span>Drive / test connection</span>
+              </div>
+
+              <div class="wire">
+                <b>D4 ← IC pin 8</b>
+                <span>Read connection</span>
+              </div>
+
+              <div class="wire">
+                <b>A2 → IC pin 9</b>
+                <span>Drive connection</span>
+              </div>
+
+              <div class="wire">
+                <b>A3 → IC pin 10</b>
+                <span>Drive connection</span>
+              </div>
+
+              <div class="wire">
+                <b>D2 ← IC pin 10</b>
+                <span>Read connection</span>
+              </div>
+
+              <div class="wire">
+                <b>5V / GND</b>
+                <span>IC power pins as per datasheet</span>
+              </div>
+
+            </div>
+
+            <p class="hint">
+              Use the wiring for the exact IC under test.
+              Pin functions differ between 74HC00, 74HC02,
+              74HC04 and other families. Do not connect an
+              Arduino output to an IC output.
+            </p>
+
+          </section>
+
+        </div>
+
+
+        <!-- RIGHT COLUMN -->
+
+        <section class="card">
+
+          <div class="truth-title">
+
+            <div>
+              <div class="kicker">Live reference</div>
+              <h2 class="card-title">Truth table</h2>
+            </div>
+
+            <span id="truthGate">
+              No gate selected
+            </span>
+
+          </div>
+
+          <table aria-label="Detected gate truth table">
+
+            <thead>
+              <tr>
+                <th>Input A</th>
+                <th>Input B</th>
+                <th>Output Y</th>
+              </tr>
+            </thead>
+
+            <tbody id="truthBody">
+
+              <tr>
+                <td colspan="3" class="empty">
+                  Truth table appears when a gate is detected.
+                </td>
+              </tr>
+
+            </tbody>
+
+          </table>
+
+          <p id="truthNote" class="table-note">
+            The active gate's output rows are highlighted in green.
+          </p>
+
+        </section>
+
+      </div>
+
+
+      <!-- ====================================
+           SERIAL TERMINAL
+      ===================================== -->
+
+      <section class="card terminal-card">
+
+        <div class="card-head">
+
+          <div>
+            <div class="kicker">Live diagnostics</div>
+            <h2 class="card-title">Terminal output</h2>
+          </div>
+
+          <div class="controls">
+
+            <button
+              class="secondary"
+              data-action="clearTerminal"
+            >
+              Clear terminal
+            </button>
+
+            <button
+              class="ghost"
+              data-action="toggleAutoScroll"
+              id="scrollButton"
+            >
+              Auto-scroll: ON
+            </button>
+
+          </div>
+
+        </div>
+
+        <div
+          id="terminal"
+          class="terminal"
+          role="log"
+          aria-live="polite"
+        ><span class="empty">Waiting for server and Arduino messages...</span></div>
+
+        <div class="terminal-foot">
+
+          <span class="hint">
+            Shows Flask activity and Arduino serial messages.
+          </span>
+
+          <span id="logCount" class="hint">
+            0 lines
+          </span>
+
+        </div>
+
+      </section>
+
+    </div>
+
+  </main>
+
+
+  <!-- ========================================
+       DYNAMIC FOOTER
+  ========================================= -->
+
   <div id="footer-mount"></div>
 
-  <!-- App Bootstrap JS -->
+
+  <!-- Bootstrap JS -->
+
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+  <!-- Global Application JS -->
+
   <script type="module" src="/js/app.js"></script>
 
-  <!-- Screen Guard: live width ticker -->
-  <script>
-    (function () {
-      var badge = document.getElementById('sg-live-width');
-      function updateWidth() {
-        if (badge) badge.textContent = window.innerWidth;
-      }
-      updateWidth();
-      window.addEventListener('resize', updateWidth);
-    })();
-  </script>
+  <!-- Hardware JS -->
+
+  <script type="module" src="/js/hardware.js"></script>
+
 </body>
 </html>
