@@ -1,486 +1,140 @@
-#include <string.h>
-#include <stdint.h>
+// Classic Arduino Uno R3. Only for the six working DIP-14 parts below.
+// Disconnect power before changing chips. No short-circuit protection.
+// IC pins 1..6 -> D2..D7, 7 -> GND, 8..12 -> D8..D12,
+// 13 -> A0, 14 -> 5V. OLED SDA A4, SCL A5 (5V-compatible module).
 #include <Wire.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 
-// =====================================
-// OLED DISPLAY (0.96" SSD1306, 128x64, I2C)
-// Wiring: VCC -> 5V, GND -> GND
-// SDA -> A4, SCL -> A5
-// =====================================
+Adafruit_SSD1306 oled(128,64,&Wire,-1);
+const byte io[] = {0,2,3,4,5,6,7,0,8,9,10,11,12,A0};
+const uint16_t pairIn = bit(5)|bit(9);
+const uint16_t middle = bit(6)|bit(8);
+const uint16_t quad = bit(3)|middle|bit(11);
+const uint16_t inv = bit(2)|bit(4)|middle|bit(10)|bit(12);
+const uint16_t norOut = bit(1)|bit(4)|bit(10)|bit(13);
 
-const uint8_t SCREEN_WIDTH  = 128;
-const uint8_t SCREEN_HEIGHT = 64;
-const uint8_t OLED_ADDR     = 0x3C;
-
-Adafruit_SSD1306 display(
-  SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1
-);
-
-bool oledOk = false;
-
-// =====================================
-// IC PIN CONNECTIONS
-// =====================================
-
-const uint8_t P8_DRIVE  = A1;
-const uint8_t P8_READ   = 4;   // D4
-
-const uint8_t P9_DRIVE  = A2;
-
-const uint8_t P10_DRIVE = A3;
-const uint8_t P10_READ  = 2;   // D2
-
-const uint8_t P11_BIAS  = 5;   // D5 -> IC pin 11
-
-const uint16_t SETTLE_MS = 5;
-
-// =====================================
-// PIN CONTROL
-// =====================================
-
-void hiZ(uint8_t pin) {
-  pinMode(pin, INPUT);
-  digitalWrite(pin, LOW);
+// Only drive LOW. For HIGH, release the line to the Uno's weak pull-up.
+void setLow(byte p, bool low) {
+  if (low) {
+    digitalWrite(io[p],LOW);
+    pinMode(io[p],OUTPUT);
+  } else pinMode(io[p],INPUT_PULLUP);
 }
 
-void driveHard(uint8_t pin, bool level) {
-  digitalWrite(pin, level ? HIGH : LOW);
-  pinMode(pin, OUTPUT);
+uint16_t samplePins() {
+  delayMicroseconds(150);
+  uint16_t mask = 0;
+  for(byte p=1;p<=13;p++)
+    if(p!=7 && digitalRead(io[p])==LOW) mask |= bit(p);
+  return mask;
 }
 
-void idleAll() {
-  hiZ(P8_DRIVE);
-  hiZ(P10_DRIVE);
+byte detectChip() {
+  uint16_t a = samplePins();
+  if(a!=0 && a!=quad && a!=inv && a!=norOut) return 0;
+  setLow(5,true);
+  setLow(9,true);
+  uint16_t b = samplePins();
+  setLow(5,false);
+  setLow(9,false);
+  if(samplePins()!=a) return 0;
+  if(a==inv && b==(pairIn|(inv ^ middle))) return 4;
+  if(a==norOut && b==(pairIn|norOut)) return 5;
+  if(a==0 && b==(pairIn|middle)) return 1;
 
-  pinMode(P9_DRIVE, INPUT_PULLUP);
-  pinMode(P8_READ, INPUT_PULLUP);
-  pinMode(P10_READ, INPUT_PULLUP);
-
-  // Internal pull-up for U74HC04L
-  // Never configure this pin as OUTPUT.
-  pinMode(P11_BIAS, INPUT_PULLUP);
-}
-
-// =====================================
-// TEST 1: NOT GATE (U74HC04L)
-// =====================================
-
-void testNOT(char *pattern, char *pin10Pat) {
-  idleAll();
-
-  // U74HC04L:
-  // Pin 9  = Input
-  // Pin 8  = Output
-  // Pin 11 = Input
-  // Pin 10 = Output
-
-  // Only drive pin 9.
-  // Leave pins 8 and 10 as inputs on Arduino.
-
-  for (uint8_t i = 0; i < 4; i++) {
-
-    driveHard(P9_DRIVE, i & 1);
-
-    delay(SETTLE_MS);
-
-    pattern[i] =
-      digitalRead(P8_READ) ? '1' : '0';
-
-    pin10Pat[i] =
-      digitalRead(P10_READ) ? '1' : '0';
+  // Only OR / empty or NAND / XOR signatures can reach the pin 4 test.
+  bool orCandidate = a==0 && b==pairIn;
+  bool inverted = a==quad && b==(pairIn|(quad ^ middle));
+  if(!orCandidate && !inverted) return 0;
+  setLow(4,true);
+  uint16_t c = samplePins();
+  setLow(5,true);
+  uint16_t d = samplePins();
+  setLow(5,false);
+  setLow(4,false);
+  if(samplePins()!=a) return 0;
+  if(orCandidate && c==bit(4) && d==(bit(4)|bit(5)|bit(6))) return 2;
+  if(inverted && c==(bit(4)|(quad ^ bit(6)))) {
+    if(d==(c|bit(5))) return 3;
+    if(d==(c|bit(5)|bit(6))) return 6;
   }
-
-  pattern[4] = '\0';
-  pin10Pat[4] = '\0';
-
-  idleAll();
+  return 0;
 }
 
-// =====================================
-// FOUR-COMBINATION TEST
-// 00, 01, 10, 11
-// =====================================
+const unsigned long intervalMs = 5000UL;
+unsigned long lastScan;
+bool displayReady = false;
+unsigned long scans = 0;
 
-void runTable(uint8_t lsbPin,
-              uint8_t msbPin,
-              uint8_t readPin,
-              char *pattern) {
+void scanIC() {
+  ++scans;
+  byte id = detectChip();
+  for(byte i=0;i<4 && id;i++) if(detectChip()!=id) id=0;
+  const char *names[]={"No match","74HC08","74HC32","74HC00","U74HC04L","U74HC02L","74HC86"};
+  const char *gates[]={"Check IC / wires","AND","OR","NAND","NOT","NOR","XOR"};
+  // Reference signatures for Flask, not additional electrical measurements.
+  // Two-input order 00,01,10,11. NOT uses 0,1,0,1.
+  const char *signatures[]={"----","0001","0111","1110","1010","1000","0110"};
+  Serial.println(F("================================"));
+  Serial.print(F("Scan: "));
+  Serial.println(scans);
+  Serial.print(F("Signature: "));
+  Serial.println(signatures[id]);
+  Serial.print(F("IC Number: "));
+  Serial.println(id ? names[id] : "UNKNOWN");
+  // Flask reads this exact prefix on every scan, including repeated results.
+  Serial.print(F("Gate detected: "));
+  Serial.println(id ? gates[id] : "UNKNOWN");
+  Serial.println(F("================================"));
+  if(!displayReady) return;
+  oled.clearDisplay();
+  oled.setTextColor(SSD1306_WHITE);
+  oled.setTextSize(1);
+  oled.setCursor(0,0);
+  oled.print(F("IC SCAN #"));
+  oled.print(scans);
+  oled.setTextSize(2);
+  oled.setCursor(0,13);
+  oled.print(names[id]);
+  if(!id) oled.setTextSize(1);
+  oled.setCursor(0,33);
+  oled.print(gates[id]);
+  oled.setTextSize(1);
+  oled.setCursor(0,55);
+  oled.print(F("Power off to swap"));
+  oled.display();
+}
 
-  idleAll();
-
-  pinMode(readPin, INPUT_PULLUP);
-
-  for (uint8_t v = 0; v < 4; v++) {
-
-    driveHard(lsbPin, v & 1);
-    driveHard(msbPin, v & 2);
-
-    delay(SETTLE_MS);
-
-    pattern[v] =
-      digitalRead(readPin) ? '1' : '0';
+void initDisplay() {
+  Wire.begin();
+  byte addr=0x3C;
+  Wire.beginTransmission(addr);
+  if(Wire.endTransmission()!=0) {
+    addr=0x3D;
+    Wire.beginTransmission(addr);
+    if(Wire.endTransmission()!=0) {
+      Serial.println(F("OLED not found"));
+      return;
+    }
   }
-
-  pattern[4] = '\0';
-
-  idleAll();
+  displayReady = oled.begin(SSD1306_SWITCHCAPVCC,addr);
 }
-
-// =====================================
-// TEST 2: NOR GATE
-// =====================================
-
-void testD2(char *pattern) {
-  runTable(
-    P8_DRIVE,
-    P9_DRIVE,
-    P10_READ,
-    pattern
-  );
-}
-
-// =====================================
-// TEST 3: AND, OR, NAND, XOR
-// =====================================
-
-void testD4(char *pattern) {
-  runTable(
-    P9_DRIVE,
-    P10_DRIVE,
-    P8_READ,
-    pattern
-  );
-}
-
-// =====================================
-// OLED HELPERS
-// =====================================
-
-const char *chipFor(const char *gate) {
-
-  if (!strcmp(gate, "AND"))
-    return "74HC08";
-
-  if (!strcmp(gate, "OR"))
-    return "74HC32";
-
-  if (!strcmp(gate, "NAND"))
-    return "74HC00";
-
-  if (!strcmp(gate, "XOR"))
-    return "74HC86";
-
-  if (!strcmp(gate, "NOR"))
-    return "74LS02";
-
-  if (!strcmp(gate, "NOT"))
-    return "U74HC04L";
-
-  return "";
-}
-
-// =====================================
-// CENTER TEXT ON OLED
-// =====================================
-
-void drawCentered(const char *text,
-                  uint8_t size,
-                  int16_t y) {
-
-  display.setTextSize(size);
-
-  int16_t w = strlen(text) * 6 * size;
-
-  display.setCursor(
-    (SCREEN_WIDTH - w) / 2, y
-  );
-
-  display.print(text);
-}
-
-// =====================================
-// STARTUP SCREEN
-// =====================================
-
-void showSplash() {
-
-  if (!oledOk) return;
-
-  display.clearDisplay();
-
-  display.setTextColor(SSD1306_WHITE);
-
-  drawCentered("LOGIC GATE", 2, 8);
-  drawCentered("TESTER", 2, 28);
-  drawCentered("Checking IC...", 1, 54);
-
-  display.display();
-}
-
-// =====================================
-// DISPLAY DETECTED GATE
-// =====================================
-
-void showResult(const char *gate,
-                const char *signature) {
-
-  bool known = strcmp(gate, "UNKNOWN") != 0;
-
-  display.clearDisplay();
-
-  display.setTextColor(SSD1306_WHITE);
-
-  // Header
-
-  display.setTextSize(1);
-  display.setCursor(0, 0);
-  display.print(F("GATE TESTER"));
-
-  // Truth-table signature
-
-  display.setCursor(
-    SCREEN_WIDTH - 6 * strlen(signature),
-    0
-  );
-
-  display.print(signature);
-
-  // Horizontal separator
-
-  display.drawFastHLine(
-    0, 11, SCREEN_WIDTH, SSD1306_WHITE
-  );
-
-  if (known) {
-
-    // Gate name
-
-    drawCentered(gate, 3, 16);
-
-    // IC number
-
-    drawCentered(chipFor(gate), 2, 46);
-
-  } else {
-
-    drawCentered("UNKNOWN", 2, 20);
-
-    drawCentered("Check IC / wiring", 1, 46);
-  }
-
-  display.display();
-}
-
-// =====================================
-// SETUP
-// =====================================
 
 void setup() {
-
+  for(byte p=1;p<=13;p++) if(p!=7) setLow(p,false);
   Serial.begin(9600);
-
-  idleAll();
-
-  Serial.println(F("Arduino Logic IC Tester"));
-  Serial.println(F("Testing Started"));
-
-  // Initialize OLED
-
-  Wire.begin();
-
-  Wire.beginTransmission(OLED_ADDR);
-
-  bool found = (Wire.endTransmission() == 0);
-
-  oledOk = found &&
-           display.begin(
-             SSD1306_SWITCHCAPVCC,
-             OLED_ADDR
-           );
-
-  Serial.println(
-    oledOk
-      ? F("OLED ready")
-      : F("OLED not found - continuing without it")
-  );
-
-  showSplash();
-
-  delay(1200);
+  delay(20);
+  initDisplay();
+  lastScan = millis();
+  scanIC();
 }
-
-// =====================================
-// MAIN DETECTION
-// =====================================
 
 void loop() {
-
-  char notPat[5]   = "----";
-  char pin10Pat[5] = "----";
-  char d2Pat[5]    = "----";
-  char d4Pat[5]    = "----";
-
-  bool d2Tested = false;
-  bool d4Tested = false;
-
-  const char *gate = "UNKNOWN";
-  const char *signature = "----";
-
-  // =====================================
-  // INITIAL PIN CHECK
-  // =====================================
-
-  testNOT(notPat, pin10Pat);
-
-  // =====================================
-  // CHECK 1: NOT GATE
-  // IC: U74HC04L
-  // =====================================
-
-  if (!strcmp(notPat, "1010") &&
-      !strcmp(pin10Pat, "0000")) {
-
-    gate = "NOT";
-    signature = notPat;
+  unsigned long now = millis();
+  if(now - lastScan >= intervalMs) {
+    lastScan = now;
+    scanIC();
   }
-
-  // =====================================
-  // CHECK 2: NOR GATE
-  // IC: 74LS02
-  // =====================================
-
-  else if (!strcmp(notPat, "1111") &&
-           !strcmp(pin10Pat, "0000")) {
-
-    testD2(d2Pat);
-
-    d2Tested = true;
-
-    if (!strcmp(d2Pat, "1000")) {
-
-      gate = "NOR";
-      signature = d2Pat;
-    }
-  }
-
-  // =====================================
-  // CHECK 3: AND, OR, NAND, XOR
-  // =====================================
-
-  else if (!strcmp(pin10Pat, "1111") &&
-           (!strcmp(notPat, "0101") ||
-            !strcmp(notPat, "1111") ||
-            !strcmp(notPat, "1010"))) {
-
-    testD4(d4Pat);
-
-    d4Tested = true;
-
-    // AND GATE
-
-    if (!strcmp(d4Pat, "0001")) {
-
-      gate = "AND";
-      signature = d4Pat;
-    }
-
-    // OR GATE
-
-    else if (!strcmp(d4Pat, "0111")) {
-
-      gate = "OR";
-      signature = d4Pat;
-    }
-
-    // NAND GATE
-
-    else if (!strcmp(d4Pat, "1110")) {
-
-      gate = "NAND";
-      signature = d4Pat;
-    }
-
-    // XOR GATE
-
-    else if (!strcmp(d4Pat, "0110")) {
-
-      gate = "XOR";
-      signature = d4Pat;
-    }
-  }
-
-  // =====================================
-  // OLED UPDATE WITHOUT FLICKERING
-  // =====================================
-
-  static char lastGate[8] = "";
-  static char lastSig[5]  = "";
-
-  if (oledOk &&
-      (strcmp(gate, lastGate) != 0 ||
-       strcmp(signature, lastSig) != 0)) {
-
-    showResult(gate, signature);
-
-    strncpy(
-      lastGate,
-      gate,
-      sizeof(lastGate) - 1
-    );
-
-    strncpy(
-      lastSig,
-      signature,
-      sizeof(lastSig) - 1
-    );
-  }
-
-  // =====================================
-  // SERIAL MONITOR OUTPUT
-  // =====================================
-
-  Serial.println();
-
-  Serial.println(
-    F("================================")
-  );
-
-  Serial.print(F("NOT check (D4): "));
-  Serial.println(notPat);
-
-  Serial.print(F("Pin 10 check (D2): "));
-  Serial.println(pin10Pat);
-
-  Serial.print(F("D2 pattern: "));
-
-  if (d2Tested)
-    Serial.println(d2Pat);
-  else
-    Serial.println(F("NOT TESTED"));
-
-  Serial.print(F("D4 pattern: "));
-
-  if (d4Tested)
-    Serial.println(d4Pat);
-  else
-    Serial.println(F("NOT TESTED"));
-
-  Serial.print(F("Signature: "));
-  Serial.println(signature);
-
-  Serial.print(F("IC Number: "));
-  Serial.println(chipFor(gate));
-
-  // Keep this exact prefix for Flask
-
-  Serial.print(F("Gate detected: "));
-  Serial.println(gate);
-
-  Serial.println(
-    F("================================")
-  );
-
-  delay(1000);
 }
+
